@@ -4,7 +4,7 @@ A private listening room for a small group of friends. Everyone hears the same S
 same moment, friends take turns as DJs from their own queues, and the room chats and votes on what
 is playing. It runs as a single Cloudflare Worker.
 
-![The Ratos Bar room: the queue on the left, the stage with chat in the middle, votes and the roster on the right](docs/room.png)
+![The Ratos Bar room: the queue on the left, the stage with chat in the middle, votes and the roster on the right](resources/room.png)
 
 > Ratos Bar is an independent hobby project and is not affiliated with or endorsed by Spotify. It
 > plays music through each listener's own Spotify Premium account and is meant for private use by a
@@ -128,7 +128,7 @@ shared/           # Pure logic shared by Worker and SPA: room rules, protocol, p
 src/              # React SPA
 migrations/       # D1 schema
 public/           # Static files copied into the build (security headers, favicon)
-docs/             # Screenshot used in this README
+resources/        # Screenshot used in this README
 scripts/          # Deploy and dev-server scripts
 tst/              # Unit tests (shared/, api/) and Playwright E2E (e2e/)
 project_files/    # Versioned plans and task lists
