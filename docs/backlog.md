@@ -1,7 +1,8 @@
 # Backlog
 
-Deferred work for Ratos Bar. Each item names the Spotify rule behind it (Developer Terms version 10
-and Developer Policy, both effective 15 May 2025) and what the app would need.
+Deferred work for Ratos Bar. The compliance items name the Spotify rule behind them (Developer Terms
+version 10 and Developer Policy, both effective 15 May 2025) and what the app would need to follow it
+more closely.
 
 ## Spotify compliance
 
@@ -14,7 +15,7 @@ and Developer Policy, both effective 15 May 2025) and what the app would need.
 | Terms V.13 | Content from users (chat) needs a notice-and-takedown process | A line in the Terms page on how to report content |
 | Policy II.4.1, II.5 | Attribute content to Spotify; show cover art and metadata during playback | A "Music from Spotify" attribution next to the player (cover art and metadata are already shown) |
 | Terms IX.8.e | Spotify may suspend access or permissions unused for 90 days | No code: use the app at least once a quarter |
-| Policy III.4, III.11 | No non-interactive webcasting to simultaneous listeners; don't replicate a core Spotify experience | No code: a known risk. Keep the app private, non-commercial, and interactive |
+| Policy III.4, III.11 | Spotify asks that apps stay interactive rather than play one source to many listeners, and that they add their own value instead of copying Spotify's core experience | Nothing to build. Ratos Bar fits this by design: every friend listens on their own Premium account, and chat, votes, queues, and DJ turns are what it adds. It stays a small private room for friends |
 
 ## Features
 
@@ -30,6 +31,7 @@ and Developer Policy, both effective 15 May 2025) and what the app would need.
 | Album in search tooltip | Hovering a search result shows the album name | `Track.album` is already carried; only the row needs a title |
 | Random suggestion from taste | A "suggest a track" button that picks something from the user's own taste profile (top artists and tracks) | Check which taste endpoints Development Mode still allows (recommendations and audio features were closed to new apps in late 2024; verify before designing) |
 | GIFs in chat | A GIF picker in the compose bar | Needs a GIF provider key and a content check; also revisit the chat takedown note in the compliance items |
+| Clickable links in chat | URLs in chat messages render as links that open in a new tab | Render only `http`/`https` URLs, with `rel="noopener noreferrer"`; build React elements, never inject HTML |
 | Chat name colors and pictures | Each chat author gets a color and a small avatar so people are easy to tell apart | Pure UI; avatars and a per-user color are already available in the snapshot data |
 | More avatars | Beyond the Spotify photo: rat avatars to pick from | Photos already show in the DJ row, roster, and top bar |
 | Every Noise integration | Link a playing track's artist or genre to everynoise.com, the genre map built on Spotify data | Linking out is simple; embedding or scraping needs a check against Spotify's terms on retrieving content |
