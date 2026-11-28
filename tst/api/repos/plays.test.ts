@@ -1,0 +1,81 @@
+import { describe, expect, test } from 'vitest';
+import { playsRepo } from '@api/repos/plays';
+import { usersRepo } from '@api/repos/users';
+import type { PlayRecord } from '@shared/room/types';
+import { track } from '../../shared/room/harness';
+import { createTestDb } from '../testdb';
+
+function play(djId: number, ups: number, overrides: Partial<PlayRecord> = {}): PlayRecord {
+    return { djId, track: track('t'), startedAt: 1, endedAt: 2, ups, downs: 0, endReason: 'ended', ...overrides };
+}
+
+async function seedUsers(db: D1Database, ...names: string[]): Promise<number[]> {
+    const ids: number[] = [];
+    for (const [i, name] of names.entries()) {
+        ids.push((await usersRepo.upsertBySpotifyId(db, { spotifyId: `sp${i}`, displayName: name }, 1)).id);
+    }
+
+    return ids;
+}
+
+describe('playsRepo', () => {
+    test('returnsEmptyLeaderboardWithoutPlays', async () => {
+        // Arrange
+        const db = createTestDb();
+        await seedUsers(db, 'Ana');
+
+        // Act
+        const rows = await playsRepo.leaderboard(db);
+
+        // Assert
+        expect(rows).toEqual([]);
+    });
+
+    test('sumsUpVotesAndCountsPlaysPerDj', async () => {
+        // Arrange
+        const db = createTestDb();
+        const [ana, bia] = (await seedUsers(db, 'Ana', 'Bia')) as [number, number];
+        await playsRepo.insert(db, play(ana, 2));
+        await playsRepo.insert(db, play(ana, 3, { endReason: 'skipped_vote', downs: 2 }));
+        await playsRepo.insert(db, play(bia, 1));
+
+        // Act
+        const rows = await playsRepo.leaderboard(db);
+
+        // Assert
+        expect(rows).toEqual([
+            { userId: ana, displayName: 'Ana', points: 5, plays: 2 },
+            { userId: bia, displayName: 'Bia', points: 1, plays: 1 },
+        ]);
+    });
+
+    test('breaksPointTiesByPlaysThenName', async () => {
+        // Arrange
+        const db = createTestDb();
+        const [caio, ana, bia] = (await seedUsers(db, 'Caio', 'Ana', 'Bia')) as [number, number, number];
+        await playsRepo.insert(db, play(caio, 2));
+        await playsRepo.insert(db, play(ana, 2));
+        await playsRepo.insert(db, play(bia, 1));
+        await playsRepo.insert(db, play(bia, 1));
+
+        // Act
+        const rows = await playsRepo.leaderboard(db);
+
+        // Assert
+        expect(rows.map((r) => r.displayName)).toEqual(['Bia', 'Ana', 'Caio']);
+    });
+
+    test('storesArtistsAsJoinedText', async () => {
+        // Arrange
+        const db = createTestDb();
+        const [ana] = (await seedUsers(db, 'Ana')) as [number];
+        const multi = { ...track('m'), artists: ['X', 'Y'] };
+
+        // Act
+        await playsRepo.insert(db, play(ana, 0, { track: multi }));
+
+        // Assert
+        const row = await db.prepare('SELECT artists, track_uri FROM plays').first<{ artists: string; track_uri: string }>();
+        expect(row).toEqual({ artists: 'X, Y', track_uri: multi.uri });
+    });
+});

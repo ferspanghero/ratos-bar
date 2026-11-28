@@ -1,0 +1,5 @@
+# Security headers for the static SPA assets (Workers Static Assets reads this file).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'none'

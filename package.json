@@ -1,0 +1,50 @@
+{
+  "name": "ratos-bar",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "predev:worker": "(test -d dist || npm run build) && wrangler d1 migrations apply ratos-bar --local",
+    "dev:worker": "scripts/dev-worker.sh",
+    "build": "vite build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run lint && npm run test:coverage && npm run build",
+    "deploy": "npm run build && wrangler deploy",
+    "dev:worker:e2e": "npm run build && wrangler d1 migrations apply ratos-bar --local && wrangler dev --ip 127.0.0.1 --port 8787 --var DEPLOYMENT_STAGE:TEST --var SPOTIFY_CLIENT_ID:e2e-client --var SPOTIFY_CLIENT_SECRET:e2e-secret --var SPOTIFY_REDIRECT_URI:http://127.0.0.1:5173/api/auth/callback --var SESSION_SECRET:e2e-only-session-secret-not-used-anywhere-else --var TOKEN_ENC_KEY:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  },
+  "dependencies": {
+    "hono": "^4.12.23",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260527.1",
+    "@eslint/js": "^9.39.4",
+    "@playwright/test": "^1.60.0",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.19.19",
+    "@types/react": "^18.3.29",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "@vitest/coverage-v8": "^4.1.7",
+    "better-sqlite3": "^11.10.0",
+    "eslint": "^9.39.4",
+    "globals": "^17.6.0",
+    "prettier": "^3.8.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.60.0",
+    "vite": "^6.4.2",
+    "vitest": "^4.1.7",
+    "wrangler": "^4.95.0"
+  }
+}

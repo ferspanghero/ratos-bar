@@ -1,0 +1,37 @@
+name = "ratos-bar"
+main = "api/index.ts"
+compatibility_date = "2026-05-28"
+compatibility_flags = ["nodejs_compat"]
+
+# The built SPA (dist/) ships with the Worker as static assets: one deploy, one origin.
+# `run_worker_first` sends /api/* to the Hono Worker; every other path serves a static file,
+# falling back to index.html.
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+# database_id is filled in at deploy time by scripts/deploy.sh (`wrangler d1 create ratos-bar`).
+# Local dev uses the emulated D1 keyed by database_name.
+[[d1_databases]]
+binding = "DB"
+database_name = "ratos-bar"
+database_id = "5a5b0439-8f7a-4342-aa10-1d3e11ff06ef"
+migrations_dir = "migrations"
+
+# The single listening room. SQLite-backed Durable Objects are available on the Workers Free plan.
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "RoomDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDO"]

@@ -1,0 +1,36 @@
+# Dependencies
+node_modules
+
+# Build output
+dist
+
+# Cloudflare Workers local state (includes the local D1 database)
+.wrangler
+
+# Secrets: never commit
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials.*
+
+# Test artifacts
+coverage
+test-results
+playwright-report
+.playwright
+
+# Misc
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local Claude Code config
+CLAUDE.md
+.claude/
