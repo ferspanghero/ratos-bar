@@ -2,13 +2,14 @@ import { useState } from 'react';
 import type { RoomSnapshot } from '@shared/room/protocol';
 import { Avatar } from './Avatar';
 import { DopeBadge } from './DopeBadge';
+import { History } from './History';
 import { Leaderboard } from './Leaderboard';
 
 type Props = { snapshot: RoomSnapshot; refreshKey: number; avatars: Map<number, string> };
 
 /** Who is in the room (with DJ pills and thumbs-up badges) and the all-time cheese board. */
 export function RatsPanel({ snapshot, refreshKey, avatars }: Props) {
-    const [tab, setTab] = useState<'rats' | 'cheese'>('rats');
+    const [tab, setTab] = useState<'rats' | 'cheese' | 'history'>('rats');
     const djId = snapshot.nowPlaying?.djId;
     const dope = new Set(snapshot.upVoters);
     const seated = new Set(snapshot.booth.map((seat) => seat.userId));
@@ -22,6 +23,9 @@ export function RatsPanel({ snapshot, refreshKey, avatars }: Props) {
                 </button>
                 <button type="button" role="tab" aria-selected={tab === 'cheese'} onClick={() => setTab('cheese')}>
                     <span>Cheese board</span>
+                </button>
+                <button type="button" role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>
+                    <span>History</span>
                 </button>
             </div>
             {tab === 'rats' ? (
@@ -47,8 +51,10 @@ export function RatsPanel({ snapshot, refreshKey, avatars }: Props) {
                         </li>
                     ))}
                 </ul>
-            ) : (
+            ) : tab === 'cheese' ? (
                 <Leaderboard refreshKey={refreshKey} avatars={avatars} />
+            ) : (
+                <History refreshKey={refreshKey} />
             )}
         </section>
     );

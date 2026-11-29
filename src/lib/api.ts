@@ -1,9 +1,22 @@
 /** Typed client for the Worker's HTTP API, unwrapping the `{ error: { code, message } }` envelope. */
 
-import type { Track } from '@shared/room/types';
+import type { EndReason, Track } from '@shared/room/types';
 
 export type Me = { id: number; displayName: string; avatarUrl?: string; testStage?: true };
 export type LeaderboardRow = { userId: number; displayName: string; points: number; plays: number };
+
+export type HistoryRow = {
+    id: number;
+    trackName: string;
+    artists: string;
+    imageUrl?: string;
+    djId: number;
+    djName: string;
+    endedAt: number;
+    ups: number;
+    downs: number;
+    endReason: EndReason;
+};
 
 export class ApiError extends Error {
     readonly status: number;
@@ -44,5 +57,10 @@ export const api = {
         request<{ tracks: Track[] }>(`/api/search?q=${encodeURIComponent(q)}`, { signal }),
     queueAdd: (trackId: string) => request<void>('/api/queue', { method: 'POST', body: JSON.stringify({ trackId }) }),
     leaderboard: () => request<{ rows: LeaderboardRow[] }>('/api/leaderboard'),
+    starred: () => request<{ tracks: Track[] }>('/api/starred'),
+    star: (trackId: string) => request<{ track: Track }>(`/api/starred/${encodeURIComponent(trackId)}`, { method: 'PUT' }),
+    unstar: (trackId: string) => request<void>(`/api/starred/${encodeURIComponent(trackId)}`, { method: 'DELETE' }),
+    recent: () => request<{ tracks: Track[] }>('/api/recent'),
+    history: () => request<{ rows: HistoryRow[] }>('/api/history'),
     spotifyToken: () => request<{ accessToken: string; expiresAt: number }>('/api/spotify/token'),
 };

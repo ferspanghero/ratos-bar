@@ -58,6 +58,10 @@ export function spotifyFailure(c: Context<AppEnv>, error: unknown): Response {
         case 'unauthorized':
         case 'invalid_grant':
             return apiError(c, 401, 'UNAUTHENTICATED', 'sign in with Spotify again');
+        case 'forbidden':
+            return apiError(c, 403, 'FORBIDDEN', 'Spotify refused this request: log out and sign in again to grant permissions');
+        case 'not_found':
+            return apiError(c, 404, 'NOT_FOUND', 'not found on Spotify');
         case 'rate_limited':
             if (error.retryAfterSec !== undefined) {
                 c.header('retry-after', String(error.retryAfterSec));

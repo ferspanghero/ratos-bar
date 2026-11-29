@@ -13,15 +13,15 @@ is playing. It runs as a single Cloudflare Worker.
 ## How It Works
 
 1. Each friend signs in with their own Spotify account (Spotify Premium is needed to listen).
-2. Friends build a personal queue with type-ahead Spotify search.
-3. DJs join the booth and take turns: each turn plays the top track of the next DJ's queue.
+2. Friends build a personal queue with type-ahead Spotify search, their starred tracks, or what they recently played.
+3. DJs join the booth and take turns: each turn plays the top track of the next DJ's queue, which then moves to the bottom of it.
 4. Every listener's browser plays the track through the Spotify Web Playback SDK, started at the
    room's position and kept in sync by the server.
 5. Listeners chat and vote. Each thumbs up earns the DJ a point; when more than half of the other
    connected listeners vote thumbs down, the track is skipped.
 
 ```
-browser (SPA + Spotify player) ⇄ WebSocket ⇄ room Durable Object → D1 (users, tokens, play history)
+browser (SPA + Spotify player) ⇄ WebSocket ⇄ room Durable Object → D1 (users, tokens, play history, stars)
 ```
 
 ## Features
@@ -30,7 +30,15 @@ browser (SPA + Spotify player) ⇄ WebSocket ⇄ room Durable Object → D1 (use
 - One shared room with a DJ booth of up to five seats, rotating in join order.
 - Personal queues (search, add, move to top, remove, empty, shuffle) that survive leaving the booth
   and disconnecting.
-- Chat with recent history and system lines for booth changes, skips, and each new track.
+- Starred tracks and recently played tracks, each with its own tab; starring also adds the track to a
+  private "Ratos Bar Favorites" playlist, and every queued track is added to a private "Ratos Bar
+  Queue" playlist, both on the user's own Spotify account.
+- Previews: a play button on the album art in the Queue, Search, Starred and Recent tabs plays a
+  30-second snippet of the real track through your own Spotify player, only for you. The room pauses on
+  your device meanwhile and comes back when the snippet ends or you press Sync.
+- Chat with recent history and system lines for booth changes, skips, and each new track; links are
+  clickable, a reply can quote an earlier line, and each author has a name color and avatar.
+- A play history tab listing what was played, who DJed, and the thumbs counts.
 - Avatars for everyone, a badge on each rat that gave the current track a thumbs up, and a vote dial
   whose needle leans with the room.
 - All-time cheese board of DJ points.
@@ -51,7 +59,7 @@ The full rule table (rotation, offline DJs, vote majority, limits) lives in the
 | Live room | One Durable Object with hibernatable WebSockets and alarms |
 | Database | Cloudflare D1 |
 | Front end | React + Vite |
-| Music | Spotify Web API (OAuth with PKCE, search) and Web Playback SDK |
+| Music | Spotify Web API (OAuth with PKCE, search, playlists, recently played) and Web Playback SDK |
 | Tests | Vitest (unit, coverage gate) and Playwright (Firefox E2E) |
 
 ## Spotify Constraints

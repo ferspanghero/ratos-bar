@@ -16,9 +16,9 @@ test('joining the booth with a queue starts your top track', async ({ browser })
 
     await expect(nowTitle(ana.page)).toHaveText('One More Time');
     await expect(ana.page.getByTestId('now-dj')).toHaveText('DJ: Ana');
-    await expect(queueTitles(ana.page)).toHaveCount(1);
+    // The played track stays in the queue, now at the bottom.
+    await expect(queueTitles(ana.page)).toHaveText(['Digital Love', 'One More Time']);
     await expect(ana.page.getByText('Up next')).toBeVisible();
-    await expect(queueTitles(ana.page).first()).toContainText('Digital Love');
 });
 
 test('turns rotate between DJs', async ({ browser }) => {
@@ -62,7 +62,7 @@ test('the room is silent until a DJ has a track, then starts by itself', async (
     await expect(nowTitle(ana.page)).toHaveText('Mas Que Nada');
 });
 
-test('leaving the booth mid-track lets the track finish', async ({ browser }) => {
+test('a DJ who steps down mid-track is skipped at once', async ({ browser }) => {
     const ana = await join(browser, 'Ana');
     const bia = await join(browser, 'Bia');
     await addTrack(ana.page, 'Quick Jingle');
@@ -74,9 +74,9 @@ test('leaving the booth mid-track lets the track finish', async ({ browser }) =>
     await ana.page.getByRole('button', { name: 'Step down' }).click();
 
     await expect(booth(bia.page)).not.toContainText('Ana');
-    await expect(nowTitle(bia.page)).toHaveText('Quick Jingle');
-    await expect(nowTitle(bia.page)).toHaveText('Dancing Queen', { timeout: 15_000 });
-    await expect(booth(bia.page)).not.toContainText('Ana');
+    await expect(nowTitle(bia.page)).toHaveText('Dancing Queen');
+    await expect(nowTitle(ana.page)).toHaveText('Dancing Queen');
+    await expect(chatLog(bia.page)).toContainText('Ana left the booth');
 });
 
 test('an offline DJ is removed after two missed turns and keeps their queue', async ({ browser }) => {
@@ -104,8 +104,7 @@ test('an offline DJ is removed after two missed turns and keeps their queue', as
     await expect(booth(bia.page)).not.toContainText('Ana');
     const back = await join(browser, 'Ana');
     await showQueue(back.page);
-    await expect(queueTitles(back.page)).toHaveCount(1);
-    await expect(queueTitles(back.page).first()).toContainText('Heart of Glass');
+    await expect(queueTitles(back.page)).toHaveText(['Heart of Glass', 'Rapture']);
 });
 
 test('a track ends on its own and the play is recorded', async ({ browser }) => {

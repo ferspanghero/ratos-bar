@@ -38,7 +38,7 @@ export async function searchAndPick(page: Page, title: string): Promise<void> {
 /** Adds a track through the Search tab, then returns to the Queue tab and checks it is queued. */
 export async function addTrack(page: Page, title: string): Promise<void> {
     await searchAndPick(page, title);
-    await expect(page.getByRole('option', { name: new RegExp(title) }).first().locator('.pick-mark.done')).toBeVisible();
+    await expect(page.getByRole('option', { name: new RegExp(title) }).first().locator('.add-btn.done')).toBeVisible();
     await showQueue(page);
     await expect(page.getByLabel('Queued tracks')).toContainText(title);
 }

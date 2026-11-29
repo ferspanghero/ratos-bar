@@ -3,7 +3,8 @@ import { buildApp } from '@api/app';
 import { playsRepo } from '@api/repos/plays';
 import { usersRepo } from '@api/repos/users';
 import { SpotifyError, type SpotifyProvider } from '@api/spotify/provider';
-import { FAKE_CATALOG, createFakeSpotify } from '@api/spotify/fake';
+import { starredRepo } from '@api/repos/starred';
+import { FAKE_CATALOG, createFakeSpotify, type FakePlaylists } from '@api/spotify/fake';
 import { track } from '../../shared/room/harness';
 import { ORIGIN, errorCode, makeEnv, sessionCookie, signIn } from '../app-harness';
 
@@ -110,6 +111,8 @@ describe('GET /api/search', () => {
     test.each([
         [new SpotifyError('upstream', 'down'), 502, 'UPSTREAM'],
         [new SpotifyError('unauthorized', 'revoked'), 401, 'UNAUTHENTICATED'],
+        [new SpotifyError('forbidden', 'scope'), 403, 'FORBIDDEN'],
+        [new SpotifyError('not_found', 'gone'), 404, 'NOT_FOUND'],
     ])('mapsSpotifyFailure %#', async (error, status, code) => {
         // Arrange
         const env = makeEnv();
@@ -256,6 +259,38 @@ describe('GET /api/leaderboard', () => {
 
         // Assert
         expect(await res.json()).toEqual({ rows: [{ userId: 1, displayName: 'Ana', points: 3, plays: 1 }] });
+    });
+});
+
+describe('GET /api/history', () => {
+    test('returnsRecentPlaysNewestFirst', async () => {
+        // Arrange
+        const env = makeEnv();
+        const app = buildApp({ now: () => NOW });
+        const cookie = await signIn(app, env, 'Ana');
+        const play = { djId: 1, startedAt: 1, ups: 3, downs: 0, endReason: 'ended' } as const;
+        await playsRepo.insert(env.DB, { ...play, track: track('a'), endedAt: 10 });
+        await playsRepo.insert(env.DB, { ...play, track: track('b'), endedAt: 20 });
+
+        // Act
+        const res = await app.request('/api/history', { headers: { cookie } }, env);
+
+        // Assert
+        const { rows } = (await res.json()) as { rows: { trackName: string }[] };
+        expect(res.status).toBe(200);
+        expect(rows.map((r) => r.trackName)).toEqual(['Song b', 'Song a']);
+    });
+
+    test('requiresSignIn', async () => {
+        // Arrange
+        const env = makeEnv();
+        const app = buildApp({ now: () => NOW });
+
+        // Act
+        const res = await app.request('/api/history', {}, env);
+
+        // Assert
+        expect(res.status).toBe(401);
     });
 });
 
@@ -467,5 +502,327 @@ describe('GET /api/me', () => {
 
         // Assert
         expect(await res.json()).toEqual({ id: 1, displayName: 'Ana', testStage: true });
+    });
+});
+
+/** An app whose fake Spotify keeps its playlists where the test can read them. */
+async function withPlaylists(wrap: (spotify: SpotifyProvider) => SpotifyProvider = (s) => s) {
+    const env = makeEnv();
+    const playlists: FakePlaylists = new Map();
+    const clock = { now: NOW };
+    const app = buildApp({ now: () => clock.now, spotify: () => wrap(createFakeSpotify(playlists)) });
+    const cookie = await signIn(app, env, 'Ana');
+    const send = (method: string, path: string, body?: unknown) =>
+        app.request(
+            path,
+            {
+                method,
+                headers: { cookie, origin: ORIGIN, 'content-type': 'application/json' },
+                ...(body !== undefined && { body: JSON.stringify(body) }),
+            },
+            env,
+        );
+    const playlistNamed = (name: string) => [...playlists.values()].find((p) => p.name === name);
+
+    return { env, app, cookie, playlists, send, playlistNamed, clock };
+}
+
+describe('starred tracks', () => {
+    const catalogTrack = FAKE_CATALOG[0]!;
+
+    test('startsEmpty', async () => {
+        // Arrange
+        const { send } = await withPlaylists();
+
+        // Act
+        const res = await send('GET', '/api/starred');
+
+        // Assert
+        expect(await res.json()).toEqual({ tracks: [] });
+    });
+
+    test('starringStoresTheTrackAndAddsItToTheFavoritesPlaylist', async () => {
+        // Arrange
+        const { send, playlistNamed } = await withPlaylists();
+
+        // Act
+        const res = await send('PUT', `/api/starred/${catalogTrack.id}`);
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ track: catalogTrack });
+        expect(await (await send('GET', '/api/starred')).json()).toEqual({ tracks: [catalogTrack] });
+        expect(playlistNamed('Ratos Bar Favorites')?.uris).toEqual([catalogTrack.uri]);
+    });
+
+    test('starringTwiceDoesNotDuplicateThePlaylistEntry', async () => {
+        // Arrange
+        const { send, playlistNamed } = await withPlaylists();
+
+        // Act
+        await send('PUT', `/api/starred/${catalogTrack.id}`);
+        const again = await send('PUT', `/api/starred/${catalogTrack.id}`);
+
+        // Assert
+        expect(again.status).toBe(200);
+        expect(playlistNamed('Ratos Bar Favorites')?.uris).toHaveLength(1);
+    });
+
+    test('unstarringRemovesItFromTheListAndThePlaylist', async () => {
+        // Arrange
+        const { send, playlistNamed } = await withPlaylists();
+        await send('PUT', `/api/starred/${catalogTrack.id}`);
+
+        // Act
+        const res = await send('DELETE', `/api/starred/${catalogTrack.id}`);
+
+        // Assert
+        expect(res.status).toBe(204);
+        expect(await (await send('GET', '/api/starred')).json()).toEqual({ tracks: [] });
+        expect(playlistNamed('Ratos Bar Favorites')?.uris).toEqual([]);
+    });
+
+    test('unstarringStillWorksWhenTheSpotifyTokenIsDead', async () => {
+        // Arrange
+        const { send, clock, env } = await withPlaylists((s) => ({
+            ...s,
+            refresh: async () => {
+                throw new SpotifyError('invalid_grant', 'revoked');
+            },
+        }));
+        await send('PUT', `/api/starred/${catalogTrack.id}`);
+        clock.now += 2 * 60 * 60 * 1000;
+
+        // Act
+        const res = await send('DELETE', `/api/starred/${catalogTrack.id}`);
+
+        // Assert
+        expect(res.status).toBe(204);
+        expect(await starredRepo.list(env.DB, 1)).toEqual([]);
+    });
+
+    test('unstarringStillWorksWhenSpotifyIsDown', async () => {
+        // Arrange
+        const { send, clock } = await withPlaylists((s) => ({
+            ...s,
+            refresh: async () => {
+                throw new SpotifyError('upstream', 'down');
+            },
+        }));
+        await send('PUT', `/api/starred/${catalogTrack.id}`);
+        clock.now += 2 * 60 * 60 * 1000;
+
+        // Act
+        const res = await send('DELETE', `/api/starred/${catalogTrack.id}`);
+
+        // Assert
+        expect(res.status).toBe(204);
+    });
+
+    test('theStarSurvivesAnUnexpectedPlaylistError', async () => {
+        // Arrange
+        const { send, env } = await withPlaylists((s) => ({
+            ...s,
+            createPlaylist: async () => {
+                throw new TypeError('d1 hiccup');
+            },
+        }));
+
+        // Act
+        const res = await send('PUT', `/api/starred/${catalogTrack.id}`);
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(await starredRepo.list(env.DB, 1)).toEqual([catalogTrack]);
+    });
+
+    test('unstarringATrackThatWasNeverStarredIsHarmless', async () => {
+        // Arrange
+        const { send, playlists } = await withPlaylists();
+
+        // Act
+        const res = await send('DELETE', `/api/starred/${catalogTrack.id}`);
+
+        // Assert
+        expect(res.status).toBe(204);
+        expect(playlists.size).toBe(0);
+    });
+
+    test.each([['has spaces'], ['x'.repeat(65)]])('rejectsTheTrackId %j', async (id) => {
+        // Arrange
+        const { send } = await withPlaylists();
+
+        // Act
+        const put = await send('PUT', `/api/starred/${encodeURIComponent(id)}`);
+        const del = await send('DELETE', `/api/starred/${encodeURIComponent(id)}`);
+
+        // Assert
+        expect(put.status).toBe(400);
+        expect(del.status).toBe(400);
+    });
+
+    test('returnsNotFoundForAnUnknownTrack', async () => {
+        // Arrange
+        const { send } = await withPlaylists();
+
+        // Act
+        const res = await send('PUT', '/api/starred/nope');
+
+        // Assert
+        expect(res.status).toBe(404);
+    });
+
+    test('changesNeedTheSameOrigin', async () => {
+        // Arrange
+        const { app, cookie, env } = await withPlaylists();
+
+        // Act
+        const res = await app.request(
+            `/api/starred/${catalogTrack.id}`,
+            { method: 'PUT', headers: { cookie, origin: 'https://evil.example' } },
+            env,
+        );
+
+        // Assert
+        expect(res.status).toBe(403);
+    });
+
+    test('theStarSurvivesAFailingPlaylistSync', async () => {
+        // Arrange
+        const { send, env } = await withPlaylists((s) => ({
+            ...s,
+            createPlaylist: async () => {
+                throw new SpotifyError('forbidden', 'scope');
+            },
+        }));
+
+        // Act
+        const res = await send('PUT', `/api/starred/${catalogTrack.id}`);
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(await starredRepo.list(env.DB, 1)).toEqual([catalogTrack]);
+    });
+
+    test('listsOnlyTheSignedInUsersStars', async () => {
+        // Arrange
+        const { send, app, env } = await withPlaylists();
+        await send('PUT', `/api/starred/${catalogTrack.id}`);
+        const bia = await signIn(app, env, 'Bia');
+
+        // Act
+        const res = await app.request('/api/starred', { headers: { cookie: bia } }, env);
+
+        // Assert
+        expect(await res.json()).toEqual({ tracks: [] });
+    });
+
+    test('mapsASpotifyFailureWhileStarring', async () => {
+        // Arrange
+        const { send } = await withPlaylists((s) => ({
+            ...s,
+            getTrack: async () => {
+                throw new SpotifyError('upstream', 'down');
+            },
+        }));
+
+        // Act
+        const res = await send('PUT', `/api/starred/${catalogTrack.id}`);
+
+        // Assert
+        expect(res.status).toBe(502);
+    });
+});
+
+describe('GET /api/recent', () => {
+    test('returnsTheUsersRecentlyPlayedTracks', async () => {
+        // Arrange
+        const { send } = await withPlaylists();
+
+        // Act
+        const res = await send('GET', '/api/recent');
+
+        // Assert
+        const { tracks } = (await res.json()) as { tracks: { name: string }[] };
+        expect(tracks.map((t) => t.name)).toEqual(['Rapture', 'Heart of Glass', 'Bizarre Love Triangle']);
+    });
+
+    test('tellsTheUserToSignInAgainWhenTheScopeIsMissing', async () => {
+        // Arrange
+        const { send } = await withPlaylists((s) => ({
+            ...s,
+            recentlyPlayed: async () => {
+                throw new SpotifyError('forbidden', 'scope');
+            },
+        }));
+
+        // Act
+        const res = await send('GET', '/api/recent');
+
+        // Assert
+        expect(res.status).toBe(403);
+        expect(await errorCode(res)).toBe('FORBIDDEN');
+    });
+});
+
+describe('the Ratos Bar Queue playlist', () => {
+    const catalogTrack = FAKE_CATALOG[0]!;
+
+    test('everyTrackAddedToTheQueueIsAppended', async () => {
+        // Arrange
+        const { send, playlistNamed } = await withPlaylists();
+
+        // Act
+        const res = await send('POST', '/api/queue', { trackId: catalogTrack.id });
+        await send('POST', '/api/queue', { trackId: FAKE_CATALOG[1]!.id });
+
+        // Assert
+        expect(res.status).toBe(204);
+        expect(playlistNamed('Ratos Bar Queue')?.uris).toEqual([catalogTrack.uri, FAKE_CATALOG[1]!.uri]);
+    });
+
+    test('aTrackTheRoomRefusesIsNotAppended', async () => {
+        // Arrange
+        const { send, env, playlists } = await withPlaylists();
+        env.ROOM.respond = () => Response.json({ error: { code: 'CONFLICT', message: 'queue full' } }, { status: 409 });
+
+        // Act
+        const res = await send('POST', '/api/queue', { trackId: catalogTrack.id });
+
+        // Assert
+        expect(res.status).toBe(409);
+        expect(playlists.size).toBe(0);
+    });
+
+    test('anUnexpectedPlaylistErrorNeverFailsTheQueueAdd', async () => {
+        // Arrange
+        const { send } = await withPlaylists((s) => ({
+            ...s,
+            createPlaylist: async () => {
+                throw new TypeError('d1 hiccup');
+            },
+        }));
+
+        // Act
+        const res = await send('POST', '/api/queue', { trackId: catalogTrack.id });
+
+        // Assert
+        expect(res.status).toBe(204);
+    });
+
+    test('aFailingPlaylistNeverFailsTheQueueAdd', async () => {
+        // Arrange
+        const { send } = await withPlaylists((s) => ({
+            ...s,
+            addToPlaylist: async () => {
+                throw new SpotifyError('upstream', 'down');
+            },
+        }));
+
+        // Act
+        const res = await send('POST', '/api/queue', { trackId: catalogTrack.id });
+
+        // Assert
+        expect(res.status).toBe(204);
     });
 });

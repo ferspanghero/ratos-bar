@@ -6,6 +6,8 @@ import { SpotifyError, type SpotifyProfile, type SpotifyProvider, type TokenGran
 
 const ACCOUNTS_TOKEN_URL = 'https://accounts.spotify.com/api/token';
 const API = 'https://api.spotify.com/v1';
+/** Most recently played tracks Spotify returns in one call. */
+const RECENT_LIMIT = 50;
 /** Development Mode caps search at 10 results per request. */
 const SEARCH_LIMIT = 10;
 
@@ -39,6 +41,10 @@ export function createRealSpotify(config: RealSpotifyConfig): SpotifyProvider {
 
         if (response.status === 401) {
             throw new SpotifyError('unauthorized', 'Spotify rejected the access token');
+        }
+
+        if (response.status === 403) {
+            throw new SpotifyError('forbidden', 'Spotify refused the request (missing permission?)');
         }
 
         if (response.status === 429) {
@@ -77,6 +83,23 @@ export function createRealSpotify(config: RealSpotifyConfig): SpotifyProvider {
 
     async function apiGet(path: string, accessToken: string): Promise<Response> {
         return call(`${API}${path}`, { headers: { authorization: `Bearer ${accessToken}` } });
+    }
+
+    async function apiSend(method: string, path: string, accessToken: string, body: unknown): Promise<Response> {
+        return call(`${API}${path}`, {
+            method,
+            headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+    }
+
+    /** A playlist edit's body check; a 404 means the playlist is gone. */
+    async function okPlaylistEdit(response: Response): Promise<void> {
+        if (response.status === 404) {
+            throw new SpotifyError('not_found', 'the playlist no longer exists');
+        }
+
+        await okJson(response);
     }
 
     async function okJson(response: Response): Promise<unknown> {
@@ -136,6 +159,51 @@ export function createRealSpotify(config: RealSpotifyConfig): SpotifyProvider {
             }
 
             return mapTrack((await okJson(response)) as ApiTrack);
+        },
+
+        async recentlyPlayed(accessToken): Promise<Track[]> {
+            const body = (await okJson(await apiGet(`/me/player/recently-played?limit=${RECENT_LIMIT}`, accessToken))) as {
+                items?: { track?: ApiTrack | null }[];
+            };
+            const seen = new Set<string>();
+            const tracks: Track[] = [];
+
+            for (const item of body.items ?? []) {
+                if (item.track && !seen.has(String(item.track.id))) {
+                    seen.add(String(item.track.id));
+                    tracks.push(mapTrack(item.track));
+                }
+            }
+
+            return tracks;
+        },
+
+        async createPlaylist(accessToken, name): Promise<string> {
+            const body = (await okJson(await apiSend('POST', '/me/playlists', accessToken, { name, public: false }))) as {
+                id?: unknown;
+            };
+
+            if (typeof body.id !== 'string') {
+                throw new SpotifyError('upstream', 'Spotify created a playlist without an id');
+            }
+
+            return body.id;
+        },
+
+        async addToPlaylist(accessToken, playlistId, trackUri): Promise<void> {
+            await okPlaylistEdit(
+                await apiSend('POST', `/playlists/${encodeURIComponent(playlistId)}/items`, accessToken, {
+                    uris: [trackUri],
+                }),
+            );
+        },
+
+        async removeFromPlaylist(accessToken, playlistId, trackUri): Promise<void> {
+            await okPlaylistEdit(
+                await apiSend('DELETE', `/playlists/${encodeURIComponent(playlistId)}/items`, accessToken, {
+                    items: [{ uri: trackUri }],
+                }),
+            );
         },
     };
 }

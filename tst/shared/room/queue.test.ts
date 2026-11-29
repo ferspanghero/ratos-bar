@@ -277,7 +277,7 @@ describe('queue shuffle', () => {
 
         // Assert
         expect(room.playingId()).toBe('a');
-        expect(room.queueIds(1)).toEqual(['b', 'c']);
+        expect(room.queueIds(1)).toEqual(['b', 'c', 'a']);
     });
 
     test.each([[[]], [['a']]])('ignoresShuffleOfShortQueue %j', (ids) => {

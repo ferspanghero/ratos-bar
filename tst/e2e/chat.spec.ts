@@ -25,7 +25,8 @@ test('newcomers see the chat history', async ({ browser }) => {
 
     const caio = await join(browser, 'Caio');
 
-    await expect(chatLog(caio.page).locator('li.user')).toHaveText(['Ana: one', 'Ana: two', 'Ana: three']);
+    await expect(chatLog(caio.page).locator('li.user')).toHaveText([/Ana: one$/, 'Ana: two', 'Ana: three']);
+    // The first line of a group also carries the author's avatar initial, which is hidden from screen readers.
 });
 
 test('a dropped socket reconnects and resyncs the room', async ({ browser }) => {
@@ -58,4 +59,49 @@ test('a long chat never makes the page itself scrollable', async ({ browser }) =
     const overflow = await ana.page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
 
     expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('web links in chat are clickable and nothing else is', async ({ browser }) => {
+    const ana = await join(browser, 'Ana');
+    const bia = await join(browser, 'Bia');
+
+    await say(ana.page, 'try https://example.com/rats, or javascript:alert(1) or www.example.org');
+
+    const link = chatLog(bia.page).getByRole('link', { name: 'https://example.com/rats' });
+    await expect(link).toHaveAttribute('href', 'https://example.com/rats');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(chatLog(bia.page).getByRole('link')).toHaveCount(1);
+});
+
+test('each author has a name color and an avatar on the first line of a group', async ({ browser }) => {
+    const ana = await join(browser, 'Ana');
+    await say(ana.page, 'one');
+    await say(ana.page, 'two');
+
+    const lines = chatLog(ana.page).locator('li.user');
+    await expect(lines).toHaveCount(2);
+    await expect(lines.first().locator('.avatar')).toHaveCount(1);
+    await expect(lines.nth(1).locator('.avatar')).toHaveCount(0);
+    await expect(lines.first().locator('.author')).toHaveAttribute('style', /color/);
+});
+
+test('a reply carries the quoted line, and the quote can be cancelled', async ({ browser }) => {
+    const ana = await join(browser, 'Ana');
+    const bia = await join(browser, 'Bia');
+    await say(ana.page, 'this one slaps');
+    await expect(chatLog(bia.page)).toContainText('this one slaps');
+
+    await bia.page.getByRole('button', { name: 'Reply to Ana' }).click();
+    await expect(bia.page.getByText('Replying to Ana')).toBeVisible();
+    await bia.page.getByRole('button', { name: 'Cancel reply' }).click();
+    await expect(bia.page.getByText('Replying to Ana')).toHaveCount(0);
+
+    await bia.page.getByRole('button', { name: 'Reply to Ana' }).click();
+    await say(bia.page, 'agreed');
+
+    await expect(bia.page.getByText('Replying to Ana')).toHaveCount(0);
+    for (const page of [ana.page, bia.page]) {
+        await expect(chatLog(page).locator('blockquote.quote')).toHaveText('Ana this one slaps');
+    }
 });

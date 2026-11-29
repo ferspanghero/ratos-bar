@@ -10,10 +10,11 @@ export const MAX_MESSAGE_CHARS = 4_096;
 
 const TRACK_URI = /^spotify:track:[A-Za-z0-9]{1,64}$/;
 const PLAY_ID_MAX = 64;
+const MESSAGE_ID_MAX = 64;
 
 /** A message a client sends to the room. */
 export type ClientMessage =
-    | { type: 'chat'; text: string }
+    | { type: 'chat'; text: string; quoteId?: string }
     | { type: 'vote'; playId: string; value: Vote | null }
     | { type: 'booth.join' }
     | { type: 'booth.leave' }
@@ -86,7 +87,15 @@ export function parseClientMessage(raw: string | ArrayBuffer): ParseResult {
 function toClientMessage(m: Record<string, unknown>): ClientMessage | undefined {
     switch (m.type) {
         case 'chat':
-            return typeof m.text === 'string' ? { type: 'chat', text: m.text } : undefined;
+            if (typeof m.text !== 'string') {
+                return undefined;
+            }
+
+            if (m.quoteId === undefined) {
+                return { type: 'chat', text: m.text };
+            }
+
+            return isMessageId(m.quoteId) ? { type: 'chat', text: m.text, quoteId: m.quoteId } : undefined;
         case 'vote':
             return isPlayId(m.playId) && (m.value === 'up' || m.value === 'down' || m.value === null)
                 ? { type: 'vote', playId: m.playId, value: m.value }
@@ -113,6 +122,10 @@ function isPlayId(value: unknown): value is string {
     return typeof value === 'string' && value.length > 0 && value.length <= PLAY_ID_MAX;
 }
 
+function isMessageId(value: unknown): value is string {
+    return typeof value === 'string' && value.length > 0 && value.length <= MESSAGE_ID_MAX;
+}
+
 function isTrackUri(value: unknown): value is string {
     return typeof value === 'string' && TRACK_URI.test(value);
 }
@@ -125,7 +138,12 @@ function invalid(message: string): ParseResult {
 export function toRoomEvent(message: ClientMessage, userId: UserId): RoomEvent {
     switch (message.type) {
         case 'chat':
-            return { type: 'chat', userId, text: message.text };
+            return {
+                type: 'chat',
+                userId,
+                text: message.text,
+                ...(message.quoteId !== undefined && { quoteId: message.quoteId }),
+            };
         case 'vote':
             return { type: 'vote', userId, playId: message.playId, value: message.value };
         case 'booth.join':

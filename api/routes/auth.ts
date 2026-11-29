@@ -17,7 +17,11 @@ import type { AppEnv } from '@api/types';
 const OAUTH_COOKIE = 'rb_oauth';
 const OAUTH_PATH = '/api/auth';
 const OAUTH_TTL_MS = 10 * 60_000;
-const SCOPES = 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state';
+const SCOPES = [
+    'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state',
+    // Ratos Bar Queue and Favorites playlists, and the Recent tab.
+    'playlist-modify-private user-read-recently-played',
+].join(' ');
 const TEST_NAME_MAX = 40;
 
 type OauthState = { state: string; verifier: string };
@@ -145,7 +149,7 @@ export function authRoutes(deps: AppDeps): Hono<AppEnv> {
 
         await roomStub(c.env).fetch('https://room/reset', { method: 'POST' });
 
-        for (const table of ['plays', 'spotify_tokens', 'users']) {
+        for (const table of ['plays', 'starred', 'user_playlists', 'spotify_tokens', 'users']) {
             await c.env.DB.prepare(`DELETE FROM ${table}`).run();
         }
 

@@ -9,7 +9,7 @@ export default defineConfig({
         },
     },
     test: {
-        include: ['tst/shared/**/*.test.ts', 'tst/api/**/*.test.ts'],
+        include: ['tst/shared/**/*.test.ts', 'tst/api/**/*.test.ts', 'tst/src/**/*.test.ts'],
         environment: 'node',
         coverage: {
             provider: 'v8',

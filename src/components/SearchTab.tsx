@@ -2,20 +2,28 @@ import { useEffect, useState, type KeyboardEvent } from 'react';
 import { formatDuration } from '@shared/display';
 import type { Track } from '@shared/room/types';
 import { ApiError, api } from '../lib/api';
-import { Icon } from './Icon';
-import { TrackArt } from './TrackArt';
+import { stopPreview } from '../lib/preview';
+import { AddButton, PreviewArt, StarButton, addToQueue } from './TrackButtons';
 
 const DEBOUNCE_MS = 300;
 const MIN_QUERY = 2;
 
-type Props = { queued: Set<string>; onError: (message: string) => void };
+type Props = {
+    queued: Set<string>;
+    starredIds: Set<string>;
+    onToggleStar: (track: Track) => void;
+    onError: (message: string) => void;
+};
 
 /** Type-ahead Spotify search: debounced, stale requests aborted, arrow keys and Enter to add. */
-export function SearchTab({ queued, onError }: Props) {
+export function SearchTab({ queued, starredIds, onToggleStar, onError }: Props) {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<Track[]>([]);
     const [searched, setSearched] = useState(false);
     const [active, setActive] = useState(0);
+
+    // A clip must not keep playing after the tab that started it is closed.
+    useEffect(() => stopPreview, []);
 
     useEffect(() => {
         const q = query.trim();
@@ -48,13 +56,7 @@ export function SearchTab({ queued, onError }: Props) {
         };
     }, [query, onError]);
 
-    const add = async (track: Track) => {
-        try {
-            await api.queueAdd(track.id);
-        } catch (error) {
-            onError(error instanceof ApiError ? error.message : 'Could not add that track');
-        }
-    };
+    const add = (track: Track) => addToQueue(track, onError);
 
     const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
         if (results.length === 0) {
@@ -100,6 +102,7 @@ export function SearchTab({ queued, onError }: Props) {
                             key={track.id}
                             role="option"
                             aria-selected={i === active}
+                            title={track.album || undefined}
                             className={`trackrow pick${i === active ? ' active' : ''}`}
                             onMouseEnter={() => setActive(i)}
                             onMouseDown={(e) => {
@@ -107,15 +110,16 @@ export function SearchTab({ queued, onError }: Props) {
                                 void add(track);
                             }}
                         >
-                            <TrackArt url={track.imageUrl} size={68} />
+                            <PreviewArt track={track} size={68} onError={onError} />
                             <div className="meta">
                                 <span className="title">{track.name}</span>
                                 <span className="artist">{track.artists.join(', ')}</span>
                                 <span className="dur">{formatDuration(track.durationMs)}</span>
                             </div>
-                            <span className={`pick-mark${queued.has(track.uri) ? ' done' : ''}`} aria-hidden="true">
-                                <Icon name={queued.has(track.uri) ? 'check' : 'plus'} size={18} />
-                            </span>
+                            <div className="row-actions">
+                                <StarButton track={track} starred={starredIds.has(track.id)} onToggle={onToggleStar} />
+                                <AddButton track={track} queued={queued.has(track.uri)} onError={onError} />
+                            </div>
                         </li>
                     ))}
                 </ul>

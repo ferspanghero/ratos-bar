@@ -16,7 +16,11 @@ export type SpotifyProfile = {
     avatarUrl?: string;
 };
 
-export type SpotifyErrorKind = 'unauthorized' | 'invalid_grant' | 'rate_limited' | 'upstream';
+/**
+ * `forbidden` is a 403 on a Web API call (a scope the token was issued without, or a user outside the
+ * app's allowlist); `not_found` is a 404 on a playlist edit (the user deleted the playlist).
+ */
+export type SpotifyErrorKind = 'unauthorized' | 'invalid_grant' | 'rate_limited' | 'forbidden' | 'not_found' | 'upstream';
 
 /** A failed Spotify call, classified so routes can map it to the API error envelope. */
 export class SpotifyError extends Error {
@@ -43,4 +47,12 @@ export interface SpotifyProvider {
     searchTracks(accessToken: string, query: string): Promise<Track[]>;
     /** One track by Spotify id, or undefined when it does not exist. */
     getTrack(accessToken: string, trackId: string): Promise<Track | undefined>;
+    /** The user's recently played tracks, newest first, one entry per track. */
+    recentlyPlayed(accessToken: string): Promise<Track[]>;
+    /** Creates a private playlist on the user's account and returns its Spotify id. */
+    createPlaylist(accessToken: string, name: string): Promise<string>;
+    /** Appends one track to the end of a playlist. */
+    addToPlaylist(accessToken: string, playlistId: string, trackUri: string): Promise<void>;
+    /** Removes a track from a playlist. */
+    removeFromPlaylist(accessToken: string, playlistId: string, trackUri: string): Promise<void>;
 }

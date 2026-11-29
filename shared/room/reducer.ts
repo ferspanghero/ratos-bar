@@ -6,6 +6,7 @@
 
 import type {
     ChatMessage,
+    ChatQuote,
     EndReason,
     Effect,
     ReduceContext,
@@ -24,6 +25,8 @@ export const BOOTH_MAX = 5;
 export const QUEUE_MAX = 50;
 /** Longest chat message, in characters, after trimming. */
 export const CHAT_MAX_LENGTH = 500;
+/** Longest quoted text kept with a reply, in characters; longer lines are cut and end in an ellipsis. */
+export const QUOTE_MAX_LENGTH = 120;
 /** Chat lines the room keeps. */
 export const CHAT_HISTORY = 200;
 /** Consecutive missed turns after which an offline DJ leaves the booth. */
@@ -60,7 +63,7 @@ function apply(d: Draft, event: RoomEvent): RoomError | undefined {
         case 'disconnect':
             return disconnect(d, event.userId);
         case 'chat':
-            return chat(d, event.userId, event.text);
+            return chat(d, event.userId, event.text, event.quoteId);
         case 'vote':
             return vote(d, event.userId, event.playId, event.value);
         case 'boothJoin':
@@ -172,7 +175,7 @@ function disconnect(d: Draft, userId: UserId): undefined {
     return undefined;
 }
 
-function chat(d: Draft, userId: UserId, text: string): RoomError | undefined {
+function chat(d: Draft, userId: UserId, text: string, quoteId: string | undefined): RoomError | undefined {
     if (!d.isOnline(userId)) {
         return err('FORBIDDEN', 'join the room before chatting');
     }
@@ -183,9 +186,27 @@ function chat(d: Draft, userId: UserId, text: string): RoomError | undefined {
         return err('VALIDATION', `message must be 1 to ${CHAT_MAX_LENGTH} characters`);
     }
 
-    d.postChat({ kind: 'user', userId, name: d.nameOf(userId), text: trimmed });
+    let quote: ChatQuote | undefined;
+
+    if (quoteId !== undefined) {
+        const quoted = d.s.chat.find((m) => m.id === quoteId && m.kind === 'user');
+
+        if (!quoted) {
+            return err('NOT_FOUND', 'that message is gone');
+        }
+
+        quote = { id: quoted.id, name: quoted.name ?? '', text: shorten(quoted.text) };
+    }
+
+    d.postChat({ kind: 'user', userId, name: d.nameOf(userId), text: trimmed, ...(quote && { quote }) });
 
     return undefined;
+}
+
+function shorten(text: string): string {
+    const chars = Array.from(text);
+
+    return chars.length > QUOTE_MAX_LENGTH ? `${chars.slice(0, QUOTE_MAX_LENGTH).join('')}…` : text;
 }
 
 function vote(d: Draft, userId: UserId, playId: string, value: Vote | null): RoomError | undefined {
@@ -266,8 +287,17 @@ function boothLeave(d: Draft, userId: UserId): undefined {
         return undefined;
     }
 
+    const wasPlaying = d.s.nowPlaying?.djId === userId;
+
     removeFromBooth(d, index);
     d.system(`${d.nameOf(userId)} left the booth`);
+
+    // Stepping down mid-track ends the DJ's track: the next DJ plays at once (or the room goes quiet).
+    if (wasPlaying) {
+        endCurrent(d, 'skipped_dj');
+        startNext(d);
+    }
+
     d.changed();
 
     return undefined;
@@ -471,7 +501,8 @@ function startNext(d: Draft): void {
 
     const [track, ...rest] = d.queueOf(chosen) as [Track, ...Track[]];
     const playId = d.ctx.newId();
-    d.s.queues[key(chosen)] = rest;
+    // The played track stays in its owner's queue, now at the bottom.
+    d.s.queues[key(chosen)] = [...rest, track];
     d.s.turn = d.s.booth.indexOf(chosen);
     delete d.s.missedTurns[key(chosen)];
     d.s.nowPlaying = { playId, track, djId: chosen, startedAt: d.ctx.now };

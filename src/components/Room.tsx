@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Me } from '../lib/api';
 import { createPlayer, loadSpotifySdk, type PlayerStatus } from '../lib/player';
 import { useRoom } from '../lib/useRoom';
+import { bindPreviewPlayer, stopPreview, usePlayingPreview } from '../lib/preview';
+import { useStarred } from '../lib/useStarred';
 import { Avatar } from './Avatar';
 import { Chat } from './Chat';
+import { PreviewContext } from './PreviewContext';
 import { DjRow } from './DjRow';
 import { Icon } from './Icon';
 import { NowPlaying } from './NowPlaying';
@@ -27,6 +30,7 @@ export function Room({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
         toastTimer.current = setTimeout(() => setToast(undefined), TOAST_MS);
     }, []);
     const room = useRoom(onSignedOut, showError);
+    const starred = useStarred(showError);
     const [playerStatus, setPlayerStatus] = useState<PlayerStatus>('idle');
     const player = useMemo(() => createPlayer(me.testStage ? 'noop' : 'spotify', setPlayerStatus), [me.testStage]);
     const { snapshot } = room;
@@ -39,6 +43,22 @@ export function Room({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
 
         return () => player.stop();
     }, [me.testStage, player]);
+
+    // A preview owns this device's audio while it plays; Sync during one ends it and returns to the room.
+    const previewing = usePlayingPreview() !== undefined;
+    const previewAccess = useMemo(
+        () => ({ status: playerStatus, start: () => player.start() }),
+        [player, playerStatus],
+    );
+
+    useEffect(() => {
+        bindPreviewPlayer(player);
+
+        return () => {
+            stopPreview();
+            bindPreviewPlayer(undefined);
+        };
+    }, [player]);
 
     useEffect(() => {
         player.sync(snapshot?.nowPlaying, room.clock);
@@ -64,77 +84,81 @@ export function Room({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
     };
 
     return (
-        <div className="app">
-            <header className="topbar">
-                <span />
-                <h1 className="room-title">
-                    <RatLogo size={28} />
-                    <span>Ratos Bar</span>
-                    <span className={`conn conn-${room.status}`} title={`Room connection: ${room.status}`} />
-                </h1>
-                <div className="me">
-                    <Avatar name={me.displayName} url={me.avatarUrl} userId={me.id} size={32} />
-                    <span data-testid="me-name">{me.displayName}</span>
-                    <button type="button" onClick={logout}>
-                        Log out
-                    </button>
-                </div>
-            </header>
-            {toast && (
-                <div className="toast" role="alert">
-                    {toast}
-                </div>
-            )}
-            {snapshot ? (
-                <main className="layout" data-panel={panel}>
-                    <div className="col col-queue">
-                        <QueuePanel snapshot={snapshot} send={room.send} onError={showError} />
+        <PreviewContext.Provider value={previewAccess}>
+            <div className="app">
+                <header className="topbar">
+                    <span />
+                    <h1 className="room-title">
+                        <RatLogo size={28} />
+                        <span>Ratos Bar</span>
+                        <span className={`conn conn-${room.status}`} title={`Room connection: ${room.status}`} />
+                    </h1>
+                    <div className="me">
+                        <Avatar name={me.displayName} url={me.avatarUrl} userId={me.id} size={32} />
+                        <span data-testid="me-name">{me.displayName}</span>
+                        <button type="button" onClick={logout}>
+                            Log out
+                        </button>
                     </div>
-                    <div className="col col-stage">
-                        <NowPlaying
-                            snapshot={snapshot}
-                            clock={room.clock}
-                            send={room.send}
-                            onError={showError}
-                            listen={{
-                                status: playerStatus,
-                                onStart: () => void player.start(),
-                                onResume: () => player.resume(),
-                                onVolume: (v) => player.setVolume(v),
-                            }}
-                        />
-                        <DjRow snapshot={snapshot} />
-                        <Chat messages={room.chat} send={room.send} active={panel === 'room'} />
+                </header>
+                {toast && (
+                    <div className="toast" role="alert">
+                        {toast}
                     </div>
-                    <div className="col col-votes">
-                        <VotePanel snapshot={snapshot} send={room.send} />
-                    </div>
-                    <div className="col col-rats">
-                        <RatsPanel snapshot={snapshot} refreshKey={room.leaderboardVersion} avatars={avatars} />
-                    </div>
-                </main>
-            ) : (
-                <p className="muted connecting">Sneaking into the bar...</p>
-            )}
-            <nav className="mobilenav" aria-label="Sections">
-                {(
-                    [
-                        ['queue', 'Queue', 'queue'],
-                        ['room', 'Room', 'music'],
-                        ['rats', 'Rats', 'thumbs-up'],
-                    ] as const
-                ).map(([id, label, icon]) => (
-                    <button
-                        key={id}
-                        type="button"
-                        aria-current={panel === id ? 'page' : undefined}
-                        onClick={() => setPanel(id)}
-                    >
-                        <Icon name={icon} size={20} />
-                        <span>{label}</span>
-                    </button>
-                ))}
-            </nav>
-        </div>
+                )}
+                {snapshot ? (
+                    <main className="layout" data-panel={panel}>
+                        <div className="col col-queue">
+                            <QueuePanel snapshot={snapshot} send={room.send} starred={starred} onError={showError} />
+                        </div>
+                        <div className="col col-stage">
+                            <NowPlaying
+                                snapshot={snapshot}
+                                clock={room.clock}
+                                send={room.send}
+                                onError={showError}
+                                starred={starred}
+                                listen={{
+                                    status: playerStatus,
+                                    onStart: () => void player.start(),
+                                    // Sync during a preview ends the preview, which brings the room back.
+                                    onResume: () => (previewing ? stopPreview() : player.resume()),
+                                    onVolume: (v) => player.setVolume(v),
+                                }}
+                            />
+                            <DjRow snapshot={snapshot} />
+                            <Chat messages={room.chat} send={room.send} avatars={avatars} active={panel === 'room'} />
+                        </div>
+                        <div className="col col-votes">
+                            <VotePanel snapshot={snapshot} send={room.send} />
+                        </div>
+                        <div className="col col-rats">
+                            <RatsPanel snapshot={snapshot} refreshKey={room.leaderboardVersion} avatars={avatars} />
+                        </div>
+                    </main>
+                ) : (
+                    <p className="muted connecting">Sneaking into the bar...</p>
+                )}
+                <nav className="mobilenav" aria-label="Sections">
+                    {(
+                        [
+                            ['queue', 'Queue', 'queue'],
+                            ['room', 'Room', 'music'],
+                            ['rats', 'Rats', 'thumbs-up'],
+                        ] as const
+                    ).map(([id, label, icon]) => (
+                        <button
+                            key={id}
+                            type="button"
+                            aria-current={panel === id ? 'page' : undefined}
+                            onClick={() => setPanel(id)}
+                        >
+                            <Icon name={icon} size={20} />
+                            <span>{label}</span>
+                        </button>
+                    ))}
+                </nav>
+            </div>
+        </PreviewContext.Provider>
     );
 }

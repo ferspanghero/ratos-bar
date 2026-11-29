@@ -284,3 +284,131 @@ describe('getTrack', () => {
         await expect(spotify.getTrack('at', 'abc')).rejects.toMatchObject({ kind: 'upstream' });
     });
 });
+
+describe('recentlyPlayed', () => {
+    test('asksForFiftyAndReturnsDistinctTracksNewestFirst', async () => {
+        // Arrange
+        const other = { ...apiTrack, id: 'def', uri: 'spotify:track:def' };
+        const items = [{ track: apiTrack }, { track: other }, { track: apiTrack }];
+        const { fetch, calls } = fakeFetch(json({ items }));
+        const spotify = createRealSpotify({ ...config, fetch });
+
+        // Act
+        const tracks = await spotify.recentlyPlayed('at');
+
+        // Assert
+        expect(tracks.map((t) => t.id)).toEqual(['abc', 'def']);
+        const url = new URL(calls[0]?.url ?? '');
+        expect(url.origin + url.pathname).toBe('https://api.spotify.com/v1/me/player/recently-played');
+        expect(url.searchParams.get('limit')).toBe('50');
+    });
+
+    test('skipsItemsWithoutATrackAndToleratesNoItems', async () => {
+        // Arrange
+        const { fetch } = fakeFetch(json({ items: [{ track: null }, {}] }), json({}));
+        const spotify = createRealSpotify({ ...config, fetch });
+
+        // Act, Assert
+        expect(await spotify.recentlyPlayed('at')).toEqual([]);
+        expect(await spotify.recentlyPlayed('at')).toEqual([]);
+    });
+
+    test('throwsForbiddenWhenTheScopeWasNeverGranted', async () => {
+        // Arrange
+        const { fetch } = fakeFetch(json({ error: { status: 403, message: 'Insufficient client scope' } }, 403));
+        const spotify = createRealSpotify({ ...config, fetch });
+
+        // Act, Assert
+        await expect(spotify.recentlyPlayed('at')).rejects.toMatchObject({ kind: 'forbidden' });
+    });
+});
+
+describe('playlists', () => {
+    test('createsAPrivatePlaylistForTheCurrentUserAndReturnsItsId', async () => {
+        // Arrange
+        const { fetch, calls } = fakeFetch(json({ id: 'pl1', snapshot_id: 's' }, 201));
+        const spotify = createRealSpotify({ ...config, fetch });
+
+        // Act
+        const id = await spotify.createPlaylist('at', 'Ratos Bar Queue');
+
+        // Assert
+        expect(id).toBe('pl1');
+        expect(calls[0]?.url).toBe('https://api.spotify.com/v1/me/playlists');
+        expect(calls[0]?.init?.method).toBe('POST');
+        expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ name: 'Ratos Bar Queue', public: false });
+    });
+
+    test('throwsUpstreamWhenTheCreatedPlaylistHasNoId', async () => {
+        // Arrange
+        const { fetch } = fakeFetch(json({}, 201));
+        const spotify = createRealSpotify({ ...config, fetch });
+
+        // Act, Assert
+        await expect(spotify.createPlaylist('at', 'x')).rejects.toMatchObject({ kind: 'upstream' });
+    });
+
+    test('appendsATrackThroughTheItemsEndpoint', async () => {
+        // Arrange
+        const { fetch, calls } = fakeFetch(json({ snapshot_id: 's' }, 201));
+        const spotify = createRealSpotify({ ...config, fetch });
+
+        // Act
+        await spotify.addToPlaylist('at', 'pl 1', 'spotify:track:abc');
+
+        // Assert
+        expect(calls[0]?.url).toBe('https://api.spotify.com/v1/playlists/pl%201/items');
+        expect(calls[0]?.init?.method).toBe('POST');
+        expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ uris: ['spotify:track:abc'] });
+        expect(new Headers(calls[0]?.init?.headers).get('content-type')).toBe('application/json');
+    });
+
+    test('removesATrackThroughTheItemsEndpoint', async () => {
+        // Arrange
+        const { fetch, calls } = fakeFetch(json({ snapshot_id: 's' }));
+        const spotify = createRealSpotify({ ...config, fetch });
+
+        // Act
+        await spotify.removeFromPlaylist('at', 'pl1', 'spotify:track:abc');
+
+        // Assert
+        expect(calls[0]?.url).toBe('https://api.spotify.com/v1/playlists/pl1/items');
+        expect(calls[0]?.init?.method).toBe('DELETE');
+        expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ items: [{ uri: 'spotify:track:abc' }] });
+    });
+
+    test.each([
+        ['add', (s: ReturnType<typeof createRealSpotify>) => s.addToPlaylist('at', 'pl1', 'spotify:track:abc')],
+        ['remove', (s: ReturnType<typeof createRealSpotify>) => s.removeFromPlaylist('at', 'pl1', 'spotify:track:abc')],
+    ])('%s throws upstream on a server error', async (_name, run) => {
+        // Arrange
+        const { fetch } = fakeFetch(json({}, 500));
+        const spotify = createRealSpotify({ ...config, fetch });
+
+        // Act, Assert
+        await expect(run(spotify)).rejects.toMatchObject({ kind: 'upstream' });
+    });
+
+    test('throwsForbiddenOn403', async () => {
+        // Arrange
+        const { fetch } = fakeFetch(json({ error: { status: 403 } }, 403));
+        const spotify = createRealSpotify({ ...config, fetch });
+
+        // Act, Assert
+        await expect(spotify.createPlaylist('at', 'x')).rejects.toMatchObject({ kind: 'forbidden' });
+    });
+});
+
+describe('a playlist that no longer exists', () => {
+    test.each([
+        ['add', (s: ReturnType<typeof createRealSpotify>) => s.addToPlaylist('at', 'gone', 'spotify:track:abc')],
+        ['remove', (s: ReturnType<typeof createRealSpotify>) => s.removeFromPlaylist('at', 'gone', 'spotify:track:abc')],
+    ])('%s reports not_found on a 404', async (_name, run) => {
+        // Arrange
+        const { fetch } = fakeFetch(json({ error: { status: 404 } }, 404));
+        const spotify = createRealSpotify({ ...config, fetch });
+
+        // Act, Assert
+        await expect(run(spotify)).rejects.toMatchObject({ kind: 'not_found' });
+    });
+});

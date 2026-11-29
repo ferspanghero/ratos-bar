@@ -32,6 +32,9 @@ export type NowPlaying = {
 
 export type Vote = 'up' | 'down';
 
+/** The line a reply quotes, copied when the reply is sent so it outlives the original's history slot. */
+export type ChatQuote = { id: string; name: string; text: string };
+
 /** A chat line. System lines (booth changes, skips, now playing) carry no author. */
 export type ChatMessage = {
     id: string;
@@ -40,6 +43,7 @@ export type ChatMessage = {
     userId?: UserId;
     name?: string;
     text: string;
+    quote?: ChatQuote;
 };
 
 /**
@@ -81,7 +85,7 @@ export type PlayRecord = {
 export type RoomEvent =
     | { type: 'connect'; userId: UserId; name: string; avatarUrl?: string }
     | { type: 'disconnect'; userId: UserId }
-    | { type: 'chat'; userId: UserId; text: string }
+    | { type: 'chat'; userId: UserId; text: string; quoteId?: string }
     | { type: 'vote'; userId: UserId; playId: string; value: Vote | null }
     | { type: 'boothJoin'; userId: UserId }
     | { type: 'boothLeave'; userId: UserId }

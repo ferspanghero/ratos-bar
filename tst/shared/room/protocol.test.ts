@@ -4,6 +4,7 @@ import { MAX_MESSAGE_CHARS, parseClientMessage, toRoomEvent } from '@shared/room
 describe('parseClientMessage', () => {
     test.each([
         [{ type: 'chat', text: 'hi' }],
+        [{ type: 'chat', text: 'hi', quoteId: 'm1' }],
         [{ type: 'vote', playId: 'p1', value: 'up' }],
         [{ type: 'vote', playId: 'p1', value: 'down' }],
         [{ type: 'vote', playId: 'p1', value: null }],
@@ -44,6 +45,9 @@ describe('parseClientMessage', () => {
         ['unknown type', JSON.stringify({ type: 'explode' })],
         ['chat without text', JSON.stringify({ type: 'chat' })],
         ['chat with number text', JSON.stringify({ type: 'chat', text: 5 })],
+        ['chat with numeric quote id', JSON.stringify({ type: 'chat', text: 'hi', quoteId: 5 })],
+        ['chat with empty quote id', JSON.stringify({ type: 'chat', text: 'hi', quoteId: '' })],
+        ['chat with oversized quote id', JSON.stringify({ type: 'chat', text: 'hi', quoteId: 'x'.repeat(65) })],
         ['bad vote', JSON.stringify({ type: 'vote', playId: 'p1', value: 'meh' })],
         ['missing vote', JSON.stringify({ type: 'vote', playId: 'p1' })],
         ['vote without play', JSON.stringify({ type: 'vote', value: 'up' })],
@@ -83,6 +87,7 @@ describe('parseClientMessage', () => {
 describe('toRoomEvent', () => {
     test.each([
         [{ type: 'chat', text: 'hi' }, { type: 'chat', userId: 3, text: 'hi' }],
+        [{ type: 'chat', text: 'hi', quoteId: 'm1' }, { type: 'chat', userId: 3, text: 'hi', quoteId: 'm1' }],
         [{ type: 'vote', playId: 'p1', value: 'up' }, { type: 'vote', userId: 3, playId: 'p1', value: 'up' }],
         [{ type: 'booth.join' }, { type: 'boothJoin', userId: 3 }],
         [{ type: 'booth.leave' }, { type: 'boothLeave', userId: 3 }],

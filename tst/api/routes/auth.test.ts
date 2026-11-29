@@ -46,7 +46,10 @@ describe('GET /api/auth/login', () => {
             client_id: 'cid',
             response_type: 'code',
             redirect_uri: `${ORIGIN}/api/auth/callback`,
-            scope: 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state',
+            scope: [
+                'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state',
+                'playlist-modify-private user-read-recently-played',
+            ].join(' '),
             state: expect.stringMatching(/^[A-Za-z0-9_-]+$/),
             code_challenge_method: 'S256',
             code_challenge: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
@@ -453,6 +456,24 @@ describe('POST /api/test/reset', () => {
         expect(new URL(env.ROOM.requests[0]?.url ?? '').pathname).toBe('/reset');
         const users = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>();
         expect(users?.n).toBe(0);
+    });
+
+    test('clearsStarredTracksAndPlaylistIds', async () => {
+        // Arrange
+        const env = makeEnv();
+        const app = buildApp({ now: () => NOW });
+        await signIn(app, env);
+        await env.DB.prepare("INSERT INTO starred VALUES (1, 'a', '{}', 1)").run();
+        await env.DB.prepare("INSERT INTO user_playlists VALUES (1, 'queue', 'pl')").run();
+
+        // Act
+        await app.request('/api/test/reset', { method: 'POST', headers: { origin: ORIGIN } }, env);
+
+        // Assert
+        const counts = await env.DB.prepare(
+            'SELECT (SELECT COUNT(*) FROM starred) AS s, (SELECT COUNT(*) FROM user_playlists) AS p',
+        ).first<{ s: number; p: number }>();
+        expect(counts).toEqual({ s: 0, p: 0 });
     });
 
     test('isUnavailableOutsideTestStage', async () => {

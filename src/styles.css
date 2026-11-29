@@ -395,13 +395,8 @@ input:focus {
     background: var(--panel-2);
 }
 
-.pick-mark {
-    align-self: center;
-    padding-right: 14px;
-    color: var(--muted);
-}
-
-.pick-mark.done {
+/* The "+" turns into a green check once the track is in the queue. */
+.add-btn.done {
     color: var(--ok);
 }
 
@@ -656,8 +651,82 @@ input:focus {
     overflow-wrap: anywhere;
 }
 
+.messages li.user {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    column-gap: 10px;
+}
+
+.messages li.user .avatar {
+    grid-row: 1 / span 2;
+    align-self: start;
+}
+
+.messages li.user .author,
+.messages li.user .text,
+.messages li.user .quote {
+    grid-column: 2;
+}
+
+.quote {
+    margin: 2px 0 4px;
+    padding: 2px 10px;
+    border-left: 3px solid var(--accent);
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.quote strong {
+    color: var(--text);
+}
+
+.messages li.user .reply {
+    position: absolute;
+    top: 6px;
+    right: 10px;
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    opacity: 0;
+}
+
+.messages li.user:hover .reply,
+.messages li.user .reply:focus-visible {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .messages li.user .reply {
+        opacity: 0.6;
+    }
+}
+
+.quotebar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 16px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.quotebar button {
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+}
+
 .messages li.same {
     padding-top: 0;
+}
+
+.messages .text a {
+    color: var(--accent);
+    text-decoration: underline;
 }
 
 .author {
@@ -787,13 +856,13 @@ input:focus {
 
 /* ---- Roster and cheese board ---- */
 
-.roster, .cheese {
+.roster, .cheese, .history {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
 }
 
-.roster li, .cheese-list li {
+.roster li, .cheese-list li, .history-list li {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -943,4 +1012,64 @@ input:focus {
     .me > span {
         display: none;
     }
+}
+
+.history-list .meta {
+    flex: 1;
+    min-width: 0;
+}
+
+.history-list .votes {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+.history-list .votes span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.icon-btn.star.on svg {
+    fill: currentColor;
+}
+
+.icon-btn.star.on {
+    color: var(--accent);
+}
+
+.preview-art {
+    position: relative;
+    flex: none;
+    display: flex;
+}
+
+.preview-btn {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    transform: translate(-50%, -50%);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.62);
+    color: #fff;
+}
+
+.preview-btn:hover,
+.preview-btn.on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+}
+
+.preview-btn.on svg {
+    fill: currentColor;
 }

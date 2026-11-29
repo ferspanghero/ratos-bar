@@ -32,8 +32,55 @@ describe('starting playback', () => {
         // Assert
         expect(room.state.nowPlaying).toMatchObject({ djId: 1, startedAt: room.now });
         expect(room.playingId()).toBe('a');
-        expect(room.queueIds(1)).toEqual(['b']);
         expect(result.effects).toContainEqual({ type: 'scheduleAlarm', at: room.now + 180_000 });
+    });
+
+    test('movesThePlayedTrackToTheBottomOfTheQueue', () => {
+        // Arrange
+        const room = new Harness();
+        room.connect(1, 'Ana');
+        room.add(1, 'a', 'b', 'c');
+
+        // Act
+        room.join(1);
+
+        // Assert
+        expect(room.playingId()).toBe('a');
+        expect(room.queueIds(1)).toEqual(['b', 'c', 'a']);
+    });
+
+    test('aSingleTrackQueueKeepsItsTrackAndReplaysIt', () => {
+        // Arrange
+        const room = new Harness();
+        room.connect(1, 'Ana');
+        room.add(1, 'a');
+
+        // Act
+        room.join(1);
+        room.alarm();
+
+        // Assert
+        expect(room.queueIds(1)).toEqual(['a']);
+        expect(room.playingId()).toBe('a');
+        expect(room.state.nowPlaying?.playId).not.toBe('none');
+    });
+
+    test('aSoloDjCyclesThroughTheQueueInOrder', () => {
+        // Arrange
+        const room = new Harness();
+        room.connect(1, 'Ana');
+        room.add(1, 'a', 'b', 'c');
+        room.join(1);
+
+        // Act
+        const played = [room.playingId()];
+        for (let i = 0; i < 4; i++) {
+            room.alarm();
+            played.push(room.playingId());
+        }
+
+        // Assert
+        expect(played).toEqual(['a', 'b', 'c', 'a', 'b']);
     });
 
     test('announcesNowPlayingInChat', () => {
@@ -155,6 +202,7 @@ describe('rotation', () => {
         room.connect(1);
         room.add(1, 'a');
         room.join(1);
+        room.apply({ type: 'queueClear', userId: 1 });
 
         // Act
         room.alarm();
@@ -194,18 +242,71 @@ describe('rotation', () => {
         expect(room.state.votes).toEqual({});
     });
 
-    test('letsTrackFinishWhenDjLeavesBooth', () => {
+    test('skipsTheTrackAndStartsTheNextDjWhenThePlayingDjLeaves', () => {
         // Arrange
         const room = twoDjRoom();
+        const firstPlayId = room.state.nowPlaying?.playId;
+
+        // Act
+        const result = room.leave(1);
+
+        // Assert
+        expect(room.playingId()).toBe('b1');
+        expect(room.state.nowPlaying?.playId).not.toBe(firstPlayId);
+        expect(room.state.booth).toEqual([2]);
+        expect(recordedPlays(room)).toEqual([expect.objectContaining({ djId: 1, endReason: 'skipped_dj' })]);
+        expect(result.effects.filter((e) => e.type === 'scheduleAlarm')).toHaveLength(1);
+        const texts = result.effects.flatMap((e) => (e.type === 'chat' ? [e.message.text] : []));
+        expect(texts).toEqual(['Ana left the booth', expect.stringContaining('Now playing: Song b1')]);
+    });
+
+    test('goesSilentWhenTheOnlyDjLeavesMidTrack', () => {
+        // Arrange
+        const room = new Harness();
+        room.connect(1, 'Ana');
+        room.add(1, 'a1', 'a2');
+        room.join(1);
 
         // Act
         room.leave(1);
 
         // Assert
-        expect(room.playingId()).toBe('a1');
+        expect(room.state.nowPlaying).toBeUndefined();
+        expect(recordedPlays(room)).toHaveLength(1);
+        expect(room.state.queues['1']).toHaveLength(2);
+    });
+
+    test('doesNotInterruptTheTrackWhenAnotherDjLeaves', () => {
+        // Arrange
+        const room = twoDjRoom();
+        const playId = room.state.nowPlaying?.playId;
+
+        // Act
+        const result = room.leave(2);
+
+        // Assert
+        expect(room.state.nowPlaying?.playId).toBe(playId);
+        expect(recordedPlays(room)).toEqual([]);
+        expect(result.effects.some((e) => e.type === 'scheduleAlarm')).toBe(false);
+    });
+
+    test('theNextDjStartsFromTheirTurnPointerAfterTheLeavingDjIsRemoved', () => {
+        // Arrange
+        const room = twoDjRoom();
+        room.connect(3);
+        room.add(3, 'c1');
+        room.join(3);
         room.alarm();
-        expect(room.playingId()).toBe('b1');
-        expect(room.state.booth).toEqual([2]);
+        // DJ 2 is playing (booth 1, 2, 3).
+
+        // Act
+        room.leave(2);
+
+        // Assert
+        expect(room.state.nowPlaying?.djId).toBe(3);
+        expect(room.state.booth).toEqual([1, 3]);
+        room.alarm();
+        expect(room.state.nowPlaying?.djId).toBe(1);
     });
 
     test('keepsRotationOrderWhenEarlierDjLeaves', () => {
@@ -217,23 +318,6 @@ describe('rotation', () => {
         room.alarm();
         // DJ 2 is now playing; DJ 1 (before them in the booth) leaves.
         room.leave(1);
-
-        // Act
-        room.alarm();
-
-        // Assert
-        expect(room.state.nowPlaying?.djId).toBe(3);
-    });
-
-    test('passesTurnToNextDjWhenCurrentDjLeaves', () => {
-        // Arrange
-        const room = twoDjRoom();
-        room.connect(3);
-        room.add(3, 'c1');
-        room.join(3);
-        room.alarm();
-        // DJ 2 is now playing and leaves the booth.
-        room.leave(2);
 
         // Act
         room.alarm();

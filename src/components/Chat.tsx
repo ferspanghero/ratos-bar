@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { systemKind, type SystemKind } from '@shared/display';
+import { linkify, systemKind, toneOf, type SystemKind } from '@shared/display';
 import type { ClientMessage } from '@shared/room/protocol';
 import { CHAT_MAX_LENGTH } from '@shared/room/reducer';
-import type { ChatMessage } from '@shared/room/types';
+import type { ChatMessage, ChatQuote } from '@shared/room/types';
+import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
 
 const SYSTEM_ICON: Record<SystemKind, IconName> = {
@@ -16,14 +17,18 @@ const SYSTEM_ICON: Record<SystemKind, IconName> = {
 type Props = {
     messages: ChatMessage[];
     send: (m: ClientMessage) => void;
+    /** Profile photos by user id; authors without one get an initial. */
+    avatars: Map<number, string>;
     /** False while the panel is hidden (phones); scrolling a hidden list does nothing. */
     active: boolean;
 };
 
 /** Room chat: message rows (consecutive lines from one rat share a header) and a compose bar. */
-export function Chat({ messages, send, active }: Props) {
+export function Chat({ messages, send, avatars, active }: Props) {
     const [text, setText] = useState('');
+    const [replyTo, setReplyTo] = useState<ChatMessage>();
     const log = useRef<HTMLOListElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         log.current?.scrollTo({ top: log.current.scrollHeight });
@@ -33,8 +38,9 @@ export function Chat({ messages, send, active }: Props) {
         e.preventDefault();
 
         if (text.trim()) {
-            send({ type: 'chat', text });
+            send({ type: 'chat', text, ...(replyTo && { quoteId: replyTo.id }) });
             setText('');
+            setReplyTo(undefined);
         }
     };
 
@@ -60,15 +66,55 @@ export function Chat({ messages, send, active }: Props) {
 
                     return (
                         <li key={m.id} className={same ? 'user same' : 'user'}>
-                            <strong className={same ? 'author sr-only' : 'author'}>{m.name}</strong>
+                            {!same && <Avatar name={m.name ?? ''} url={avatars.get(m.userId ?? 0)} userId={m.userId ?? 0} size={28} />}
+                            <strong
+                                className={same ? 'author sr-only' : 'author'}
+                                style={same ? undefined : { color: toneOf(m.userId ?? 0) }}
+                            >
+                                {m.name}
+                            </strong>
                             <span className="sr-only">: </span>
-                            <span className="text">{m.text}</span>
+                            {m.quote && <Quote quote={m.quote} />}
+                            <span className="text">
+                                {linkify(m.text).map((part, k) =>
+                                    part.type === 'link' ? (
+                                        <a key={k} href={part.href} target="_blank" rel="noopener noreferrer">
+                                            {part.text}
+                                        </a>
+                                    ) : (
+                                        part.text
+                                    ),
+                                )}
+                            </span>
+                            <button
+                                type="button"
+                                className="reply"
+                                aria-label={`Reply to ${m.name}`}
+                                title="Reply"
+                                onClick={() => {
+                                    setReplyTo(m);
+                                    inputRef.current?.focus();
+                                }}
+                            >
+                                <Icon name="reply" size={14} />
+                            </button>
                         </li>
                     );
                 })}
             </ol>
+            {replyTo && (
+                <div className="quotebar">
+                    <span>
+                        Replying to <strong>{replyTo.name}</strong>
+                    </span>
+                    <button type="button" aria-label="Cancel reply" onClick={() => setReplyTo(undefined)}>
+                        <Icon name="x" size={14} />
+                    </button>
+                </div>
+            )}
             <form onSubmit={submit} className="compose">
                 <input
+                    ref={inputRef}
                     aria-label="Message"
                     placeholder="Squeak your mind"
                     maxLength={CHAT_MAX_LENGTH + 50}
@@ -78,5 +124,14 @@ export function Chat({ messages, send, active }: Props) {
                 <button type="submit">Send</button>
             </form>
         </section>
+    );
+}
+
+/** The line a reply answers, shown above the reply's own text. */
+function Quote({ quote }: { quote: ChatQuote }) {
+    return (
+        <blockquote className="quote">
+            <strong>{quote.name}</strong> {quote.text}
+        </blockquote>
     );
 }

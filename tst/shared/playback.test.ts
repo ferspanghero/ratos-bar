@@ -2,9 +2,11 @@ import { describe, expect, test } from 'vitest';
 import {
     ClockSync,
     DRIFT_TOLERANCE_MS,
+    PREVIEW_MS,
     classifyPlayFailure,
     clearsOnSuccess,
     expectedPositionMs,
+    previewStartMs,
     reconnectDelayMs,
     syncAction,
 } from '@shared/playback';
@@ -135,5 +137,19 @@ describe('clearsOnSuccess', () => {
     test.each(['idle', 'starting', 'ready', 'moved'])('a successful start leaves %s alone', (status) => {
         // Act, Assert
         expect(clearsOnSuccess(status)).toBe(false);
+    });
+});
+
+describe('previewStartMs', () => {
+    test.each([
+        { durationMs: 200_000, expected: 60_000, why: 'starts 30% in' },
+        { durationMs: 3_600_000, expected: 1_080_000, why: 'a long track starts 30% in' },
+        { durationMs: 40_000, expected: 10_000, why: 'never closer than a full clip to the end' },
+        { durationMs: PREVIEW_MS, expected: 0, why: 'a track exactly one clip long starts at the top' },
+        { durationMs: 10_000, expected: 0, why: 'a shorter track starts at the top' },
+        { durationMs: 0, expected: 0, why: 'an empty track starts at the top' },
+    ])('$why ($durationMs ms)', ({ durationMs, expected }) => {
+        // Act, Assert
+        expect(previewStartMs(durationMs)).toBe(expected);
     });
 });

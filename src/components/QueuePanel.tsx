@@ -1,17 +1,33 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatDuration } from '@shared/display';
 import type { ClientMessage, RoomSnapshot } from '@shared/room/protocol';
+import { stopPreview } from '../lib/preview';
+import type { Starred } from '../lib/useStarred';
 import { Icon } from './Icon';
+import { PickList } from './PickList';
+import { RecentTab } from './RecentTab';
 import { SearchTab } from './SearchTab';
-import { TrackArt } from './TrackArt';
+import { PreviewArt, StarButton } from './TrackButtons';
 
-type Props = { snapshot: RoomSnapshot; send: (m: ClientMessage) => void; onError: (message: string) => void };
+type Props = {
+    snapshot: RoomSnapshot;
+    send: (m: ClientMessage) => void;
+    starred: Starred;
+    onError: (message: string) => void;
+};
 
-/** My queue and Spotify search as tabs, with Empty and Shuffle along the bottom. */
-export function QueuePanel({ snapshot, send, onError }: Props) {
-    const [tab, setTab] = useState<'queue' | 'search'>('queue');
+type Tab = 'queue' | 'search' | 'starred' | 'recent';
+
+/** My queue, search, starred and recent tracks as tabs, with Empty and Shuffle along the bottom. */
+export function QueuePanel({ snapshot, send, starred, onError }: Props) {
+    const [tab, setTab] = useState<Tab>('queue');
     const [confirming, setConfirming] = useState(false);
+
+    // A preview must not keep playing after the tab it was started from is closed.
+    useEffect(() => stopPreview, [tab]);
+
     const queue = snapshot.myQueue;
+    const queuedUris = new Set(queue.map((t) => t.uri));
     const inBooth = snapshot.booth.some((seat) => seat.userId === snapshot.me);
 
     const empty = () => {
@@ -27,17 +43,43 @@ export function QueuePanel({ snapshot, send, onError }: Props) {
         <section className="queuepanel" aria-label="My queue">
             <div className="tabs" role="tablist">
                 <button type="button" role="tab" aria-selected={tab === 'queue'} onClick={() => setTab('queue')}>
-                    <Icon name="queue" />
                     <span>Queue</span>
                     <span className="count">{queue.length}</span>
                 </button>
                 <button type="button" role="tab" aria-selected={tab === 'search'} onClick={() => setTab('search')}>
-                    <Icon name="search" />
                     <span>Search</span>
+                </button>
+                <button type="button" role="tab" aria-selected={tab === 'starred'} onClick={() => setTab('starred')}>
+                    <span>Starred</span>
+                </button>
+                <button type="button" role="tab" aria-selected={tab === 'recent'} onClick={() => setTab('recent')}>
+                    <span>Recent</span>
                 </button>
             </div>
             {tab === 'search' ? (
-                <SearchTab queued={new Set(queue.map((t) => t.uri))} onError={onError} />
+                <SearchTab
+                    queued={queuedUris}
+                    starredIds={starred.ids}
+                    onToggleStar={starred.toggle}
+                    onError={onError}
+                />
+            ) : tab === 'starred' ? (
+                <PickList
+                    label="Starred tracks"
+                    tracks={starred.tracks}
+                    queued={queuedUris}
+                    starredIds={starred.ids}
+                    onToggleStar={starred.toggle}
+                    onError={onError}
+                    emptyText="Star a track to keep it here."
+                />
+            ) : tab === 'recent' ? (
+                <RecentTab
+                    queued={queuedUris}
+                    starredIds={starred.ids}
+                    onToggleStar={starred.toggle}
+                    onError={onError}
+                />
             ) : queue.length === 0 ? (
                 <div className="empty">
                     <p className="muted">Your queue is empty.</p>
@@ -51,7 +93,7 @@ export function QueuePanel({ snapshot, send, onError }: Props) {
                     {queue.map((track, i) => (
                         <li key={track.uri} className="trackrow">
                             <div className="art-wrap">
-                                <TrackArt url={track.imageUrl} size={68} />
+                                <PreviewArt track={track} size={68} onError={onError} />
                                 {i === 0 && inBooth && <span className="upnext">Up next</span>}
                             </div>
                             <div className="meta">
@@ -60,6 +102,11 @@ export function QueuePanel({ snapshot, send, onError }: Props) {
                                 <span className="dur">{formatDuration(track.durationMs)}</span>
                             </div>
                             <div className="row-actions">
+                                <StarButton
+                                    track={track}
+                                    starred={starred.ids.has(track.id)}
+                                    onToggle={starred.toggle}
+                                />
                                 <button
                                     type="button"
                                     className="icon-btn"

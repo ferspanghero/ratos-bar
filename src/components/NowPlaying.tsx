@@ -3,9 +3,10 @@ import { expectedPositionMs, type ClockSync } from '@shared/playback';
 import { formatDuration } from '@shared/display';
 import type { ClientMessage, RoomSnapshot } from '@shared/room/protocol';
 import { BOOTH_MAX } from '@shared/room/reducer';
-import { ApiError, api } from '../lib/api';
+import type { Starred } from '../lib/useStarred';
 import { Icon } from './Icon';
 import { ListenControls, PlayerBanner, type ListenProps } from './ListenControls';
+import { AddButton, StarButton } from './TrackButtons';
 import { TrackArt } from './TrackArt';
 
 type Props = {
@@ -13,11 +14,12 @@ type Props = {
     clock: ClockSync;
     send: (m: ClientMessage) => void;
     listen: ListenProps;
+    starred: Starred;
     onError: (message: string) => void;
 };
 
 /** The stage header: current track, DJ controls, listening controls, and progress. */
-export function NowPlaying({ snapshot, clock, send, listen, onError }: Props) {
+export function NowPlaying({ snapshot, clock, send, listen, starred, onError }: Props) {
     const play = snapshot.nowPlaying;
     const [, tick] = useState(0);
 
@@ -35,18 +37,6 @@ export function NowPlaying({ snapshot, clock, send, listen, onError }: Props) {
     const position = play
         ? expectedPositionMs({ startedAt: play.startedAt, durationMs: duration }, clock.serverNow(Date.now()))
         : 0;
-
-    const addToQueue = async () => {
-        if (!play) {
-            return;
-        }
-
-        try {
-            await api.queueAdd(play.track.id);
-        } catch (error) {
-            onError(error instanceof ApiError ? error.message : 'Could not add that track');
-        }
-    };
 
     return (
         <section className="nowplaying" aria-label="Now playing">
@@ -98,15 +88,8 @@ export function NowPlaying({ snapshot, clock, send, listen, onError }: Props) {
                     <ListenControls {...listen} />
                     {play && (
                         <div className="btn-row">
-                            <button
-                                type="button"
-                                aria-label="Add to my queue"
-                                title="Add to my queue"
-                                disabled={queued}
-                                onClick={() => void addToQueue()}
-                            >
-                                <Icon name={queued ? 'check' : 'plus'} />
-                            </button>
+                            <AddButton track={play.track} queued={queued} onError={onError} />
+                            <StarButton track={play.track} starred={starred.ids.has(play.track.id)} onToggle={starred.toggle} />
                         </div>
                     )}
                 </div>

@@ -30,6 +30,14 @@ export class ClockSync {
     }
 }
 
+/** How long a search preview plays, in ms. */
+export const PREVIEW_MS = 30_000;
+
+/** Where a preview starts: 30% into the track, but never closer than one clip to the end. */
+export function previewStartMs(durationMs: number): number {
+    return Math.max(0, Math.min(Math.round(durationMs * 0.3), durationMs - PREVIEW_MS));
+}
+
 /** Where in the track the room is now, clamped to the track's length. */
 export function expectedPositionMs(play: { startedAt: number; durationMs: number }, serverNow: number): number {
     return Math.min(Math.max(serverNow - play.startedAt, 0), play.durationMs);

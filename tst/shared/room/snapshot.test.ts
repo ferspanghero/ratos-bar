@@ -111,9 +111,9 @@ describe('toSnapshot', () => {
         const snapshot = toSnapshot(room.state, 1);
 
         // Assert
-        expect(snapshot.myQueue).toEqual([track('a2')]);
+        expect(snapshot.myQueue).toEqual([track('a2'), track('a1')]);
         expect(snapshot.booth).toEqual([
-            { userId: 1, name: 'Ana', online: true, queueLength: 1 },
+            { userId: 1, name: 'Ana', online: true, queueLength: 2 },
             { userId: 2, name: 'Bia', online: false, queueLength: 3 },
         ]);
     });

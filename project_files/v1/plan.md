@@ -98,10 +98,10 @@ The room behaves like a radio: nobody pauses it for everyone, and volume and mut
 |---|---|
 | Start | When nothing plays and the booth has an eligible DJ, the next eligible DJ's top track starts. |
 | Eligible DJ | Connected, with a non-empty queue. Ineligible DJs are skipped in rotation. |
-| Advance | On track end (server alarm) or skip, the turn passes to the next eligible DJ after the current one, whose top track is dequeued. With no eligible DJ the room is silent, and playback resumes automatically once a DJ becomes eligible. |
-| Solo DJ | Plays straight through their own queue. |
+| Advance | On track end (server alarm) or skip, the turn passes to the next eligible DJ after the current one, whose top track starts and moves to the bottom of that queue. With no eligible DJ the room is silent, and playback resumes automatically once a DJ becomes eligible. |
+| Solo DJ | Cycles through their own queue, repeating it from the top after the last track. |
 | Booth size | At most five DJs, in join order. |
-| Leaving the booth | The current track finishes, then rotation continues. The DJ's queue is kept. |
+| Leaving the booth | If the DJ is playing, their track is skipped at once and the next eligible DJ starts (the room goes quiet when nobody is eligible); otherwise nothing is interrupted. The DJ's queue is kept. |
 | Offline DJ | Skipped when their turn comes; removed from the booth after two consecutive missed turns. Any successful turn resets the count. |
 | DJ skip | The current DJ may skip their own track. |
 | Stale actions | Votes and skips name the play they target; one aimed at a play that already ended is rejected, so a late or double click never hits the next track. |
@@ -304,7 +304,7 @@ external I/O during which the runtime may deliver other events.
 - OAuth state cookie `rb_oauth`: signed `{ state, codeVerifier }`, 10-minute lifetime. The callback
   rejects a missing or mismatched state.
 - Scopes: `streaming user-read-email user-read-private user-read-playback-state
-  user-modify-playback-state`.
+  user-modify-playback-state playlist-modify-private user-read-recently-played`.
 - `api/spotify/provider.ts`: a `SpotifyProvider` interface with `exchangeCode`, `refresh`,
   `getMe`, `searchTracks`, `getTrack`. `real.ts` calls `accounts.spotify.com` and
   `api.spotify.com/v1`; `fake.ts` returns fixtures and is selected only when
@@ -455,7 +455,7 @@ E2E scenarios run against the fake Spotify provider and the no-op player adapter
 - **E5**, queue reorder and remove: three tracks → move the third up, remove the first → the order
   updates and persists after reload.
 - **E6**, first play: Ana has a queue → Join booth → Now playing shows her top track with "DJ: Ana";
-  the track leaves her queue.
+  the track moves to the bottom of her queue.
 - **E7**, rotation: Ana and Bia in the booth with queues, Ana playing → Ana skips → Bia's track
   plays; Bia skips → Ana's next track plays.
 - **E8**, empty queue skipped: Ana's queue empty, Bia's not, Ana in the booth first → Bia's track

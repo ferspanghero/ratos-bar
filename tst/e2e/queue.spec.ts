@@ -21,7 +21,7 @@ test('search suggests tracks after two characters and adds with the keyboard', a
     await search.press('ArrowDown');
     await search.press('Enter');
 
-    await expect(options.nth(1).locator('.pick-mark.done')).toBeVisible();
+    await expect(options.nth(1).locator('.add-btn.done')).toBeVisible();
     await showQueue(ana.page);
     await expect(queueTitles(ana.page)).toHaveCount(1);
     await expect(queueTitles(ana.page).first()).toContainText(second);

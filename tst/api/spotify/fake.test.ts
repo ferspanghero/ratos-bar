@@ -88,4 +88,62 @@ describe('fake Spotify', () => {
         // Assert
         expect(new Set(FAKE_CATALOG.map((t) => t.id)).size).toBeGreaterThan(QUEUE_MAX);
     });
+
+    test('recentlyPlayedIsAFixedShortList', async () => {
+        // Arrange
+        const spotify = createFakeSpotify();
+
+        // Act
+        const recent = await spotify.recentlyPlayed(fakeAccessToken('Ana'));
+
+        // Assert
+        expect(recent.map((t) => t.name)).toEqual(['Rapture', 'Heart of Glass', 'Bizarre Love Triangle']);
+    });
+
+    test('recordsPlaylistCreationAndEdits', async () => {
+        // Arrange
+        const playlists = new Map<string, { name: string; uris: string[] }>();
+        const spotify = createFakeSpotify(playlists);
+        const token = fakeAccessToken('Ana');
+
+        // Act
+        const id = await spotify.createPlaylist(token, 'Ratos Bar Queue');
+        const other = await spotify.createPlaylist(token, 'Ratos Bar Favorites');
+        await spotify.addToPlaylist(token, id, 'spotify:track:a');
+        await spotify.addToPlaylist(token, id, 'spotify:track:b');
+        await spotify.removeFromPlaylist(token, id, 'spotify:track:a');
+
+        // Assert
+        expect(id).not.toBe(other);
+        expect(playlists.get(id)).toEqual({ name: 'Ratos Bar Queue', uris: ['spotify:track:b'] });
+        expect(playlists.get(other)?.uris).toEqual([]);
+    });
+
+    test('neverReusesAPlaylistIdAfterOneIsDeleted', async () => {
+        // Arrange
+        const playlists = new Map<string, { name: string; uris: string[] }>();
+        const spotify = createFakeSpotify(playlists);
+        const first = await spotify.createPlaylist(fakeAccessToken('Ana'), 'A');
+        playlists.delete(first);
+
+        // Act
+        const second = await spotify.createPlaylist(fakeAccessToken('Ana'), 'B');
+
+        // Assert
+        expect(second).not.toBe(first);
+    });
+
+    test('playlistEditsOnAnUnknownPlaylistStartOneSilently', async () => {
+        // Arrange
+        const playlists = new Map<string, { name: string; uris: string[] }>();
+        const spotify = createFakeSpotify(playlists);
+
+        // Act
+        await spotify.addToPlaylist(fakeAccessToken('Ana'), 'elsewhere', 'spotify:track:a');
+        await spotify.removeFromPlaylist(fakeAccessToken('Ana'), 'nowhere', 'spotify:track:a');
+
+        // Assert
+        expect(playlists.get('elsewhere')?.uris).toEqual(['spotify:track:a']);
+        expect(playlists.get('nowhere')).toBeUndefined();
+    });
 });

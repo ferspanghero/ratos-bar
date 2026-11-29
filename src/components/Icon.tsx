@@ -9,6 +9,20 @@ const PATHS = {
         </>
     ),
     up: <polyline points="18 15 12 9 6 15" />,
+    star: <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />,
+    play: <polygon points="6 3 20 12 6 21 6 3" />,
+    pause: (
+        <>
+            <rect x="6" y="4" width="4" height="16" />
+            <rect x="14" y="4" width="4" height="16" />
+        </>
+    ),
+    reply: (
+        <>
+            <polyline points="9 14 4 9 9 4" />
+            <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+        </>
+    ),
     plus: (
         <>
             <line x1="12" y1="5" x2="12" y2="19" />

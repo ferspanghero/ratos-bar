@@ -9,7 +9,14 @@ import { SpotifyError, type SpotifyProvider } from './provider';
 const PREFIX = 'fake:';
 
 function fixture(id: string, name: string, artist: string, durationMs = 200_000): Track {
-    return { id, uri: `spotify:track:${id}`, name, artists: [artist], album: `${name} (Single)`, durationMs };
+    return {
+        id,
+        uri: `spotify:track:${id}`,
+        name,
+        artists: [artist],
+        album: `${name} (Single)`,
+        durationMs,
+    };
 }
 
 /** Filler tracks ("Filler Track 01".."60") so E2E specs can fill a queue to its limit. */
@@ -51,8 +58,20 @@ function nameFromToken(token: string): string {
     return decodeURIComponent(token.slice(PREFIX.length));
 }
 
-/** Creates the TEST-stage provider: tokens encode the user, search filters `FAKE_CATALOG`. */
-export function createFakeSpotify(): SpotifyProvider {
+/** What the fake remembers about a playlist: its name and the track URIs in it, in order. */
+export type FakePlaylists = Map<string, { name: string; uris: string[] }>;
+
+/** The tracks the fake reports as recently played, newest first. */
+const RECENT_IDS = ['fk11', 'fk12', 'fk13'];
+
+/**
+ * Creates the TEST-stage provider: tokens encode the user, search filters `FAKE_CATALOG`.
+ *
+ * @param playlists where created playlists are kept, so a test can read back what was added
+ */
+export function createFakeSpotify(playlists: FakePlaylists = new Map()): SpotifyProvider {
+    let created = 0;
+
     return {
         async exchangeCode() {
             throw new SpotifyError('upstream', 'the fake provider signs in through /api/test/login');
@@ -82,6 +101,36 @@ export function createFakeSpotify(): SpotifyProvider {
             nameFromToken(accessToken);
 
             return FAKE_CATALOG.find((t) => t.id === trackId);
+        },
+
+        async recentlyPlayed(accessToken) {
+            nameFromToken(accessToken);
+
+            return FAKE_CATALOG.filter((t) => RECENT_IDS.includes(t.id));
+        },
+
+        async createPlaylist(accessToken, name) {
+            nameFromToken(accessToken);
+            const id = `fakepl${++created}`;
+            playlists.set(id, { name, uris: [] });
+
+            return id;
+        },
+
+        async addToPlaylist(accessToken, playlistId, trackUri) {
+            nameFromToken(accessToken);
+            const playlist = playlists.get(playlistId) ?? { name: '', uris: [] };
+            playlist.uris.push(trackUri);
+            playlists.set(playlistId, playlist);
+        },
+
+        async removeFromPlaylist(accessToken, playlistId, trackUri) {
+            nameFromToken(accessToken);
+            const playlist = playlists.get(playlistId);
+
+            if (playlist) {
+                playlist.uris = playlist.uris.filter((u) => u !== trackUri);
+            }
         },
     };
 }
