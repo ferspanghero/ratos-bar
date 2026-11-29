@@ -100,9 +100,14 @@ export function Room({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
                     </h1>
                     <div className="me">
                         <Avatar name={me.displayName} url={me.avatarUrl} userId={me.id} size={32} />
-                        <span data-testid="me-name">{me.displayName}</span>
+                        <span className="me-name" data-testid="me-name">{me.displayName}</span>
+                        {room.status !== 'open' && (
+                            <span className="offline" role="status">
+                                {room.status === 'closed' ? 'Reconnecting...' : 'Connecting...'}
+                            </span>
+                        )}
                         <button type="button" onClick={logout}>
-                            Log out
+                            <span>Log out</span>
                         </button>
                     </div>
                 </header>
@@ -145,7 +150,7 @@ export function Room({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
                             <VotePanel snapshot={snapshot} send={room.send} />
                         </div>
                         <div className="col col-rats">
-                            <RatsPanel snapshot={snapshot} refreshKey={room.leaderboardVersion} avatars={avatars} />
+                            <RatsPanel snapshot={snapshot} refreshKey={room.leaderboardVersion} />
                         </div>
                     </main>
                 ) : (
@@ -159,12 +164,7 @@ export function Room({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
                             ['rats', 'Rats', 'thumbs-up'],
                         ] as const
                     ).map(([id, label, icon]) => (
-                        <button
-                            key={id}
-                            type="button"
-                            aria-current={panel === id ? 'page' : undefined}
-                            onClick={() => setPanel(id)}
-                        >
+                        <button key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)}>
                             <Icon name={icon} size={20} />
                             <span>{label}</span>
                         </button>

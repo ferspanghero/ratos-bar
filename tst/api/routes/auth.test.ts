@@ -18,7 +18,7 @@ function oauthProvider(overrides: Partial<SpotifyProvider> = {}): SpotifyProvide
 
             return { accessToken: 'at', refreshToken: 'rt', expiresInSec: 3600 };
         },
-        getMe: async () => ({ spotifyId: 'sp-ana', displayName: 'Ana', avatarUrl: 'https://img/ana' }),
+        getMe: async () => ({ spotifyId: 'sp-ana', displayName: 'Ana', avatarUrl: 'https://i.scdn.co/ana' }),
         ...overrides,
     };
 }
@@ -71,7 +71,11 @@ describe('GET /api/auth/callback', () => {
         const state = location.searchParams.get('state');
 
         // Act
-        const res = await app.request(`/api/auth/callback?code=good-code&state=${state}`, { headers: { cookie: oauthCookie } }, env);
+        const res = await app.request(
+            `/api/auth/callback?code=good-code&state=${state}`,
+            { headers: { cookie: oauthCookie } },
+            env,
+        );
 
         // Assert
         expect(res.status).toBe(302);
@@ -79,7 +83,11 @@ describe('GET /api/auth/callback', () => {
         const session = setCookie(res, 'rb_session');
         expect(session).toBeDefined();
         const me = await app.request('/api/me', { headers: { cookie: session ?? '' } }, env);
-        expect(await me.json()).toEqual({ id: expect.any(Number), displayName: 'Ana', avatarUrl: 'https://img/ana' });
+        expect(await me.json()).toEqual({
+            id: expect.any(Number),
+            displayName: 'Ana',
+            avatarUrl: 'https://i.scdn.co/ana',
+        });
         const user = await usersRepo.findById(env.DB, 1);
         const stored = await tokensRepo.findByUserId(env.DB, user?.id ?? 0);
         expect(stored?.refreshTokenEnc).not.toContain('rt');
@@ -435,7 +443,11 @@ describe('POST /api/test/reset', () => {
         const app = buildApp({ now: () => NOW });
 
         // Act
-        const res = await app.request('https://booth.example/api/test/reset', { method: 'POST', headers: { origin: ORIGIN } }, env);
+        const res = await app.request(
+            'https://booth.example/api/test/reset',
+            { method: 'POST', headers: { origin: ORIGIN } },
+            env,
+        );
 
         // Assert
         expect(res.status).toBe(404);

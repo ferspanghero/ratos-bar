@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { formatDuration } from '@shared/display';
 import type { Track } from '@shared/room/types';
 import { ApiError, api } from '../lib/api';
@@ -9,6 +9,10 @@ const DEBOUNCE_MS = 300;
 const MIN_QUERY = 2;
 
 type Props = {
+    /** True while this tab is the one showing; the panel stays mounted when hidden. */
+    active: boolean;
+    /** Focus the search box when the tab is shown (not when a keyboard user arrowed onto the tab). */
+    focusOnShow: boolean;
     queued: Set<string>;
     starredIds: Set<string>;
     onToggleStar: (track: Track) => void;
@@ -16,11 +20,20 @@ type Props = {
 };
 
 /** Type-ahead Spotify search: debounced, stale requests aborted, arrow keys and Enter to add. */
-export function SearchTab({ queued, starredIds, onToggleStar, onError }: Props) {
+export function SearchTab({ active: shown, focusOnShow, queued, starredIds, onToggleStar, onError }: Props) {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<Track[]>([]);
     const [searched, setSearched] = useState(false);
     const [active, setActive] = useState(0);
+    const [status, setStatus] = useState<'idle' | 'loading' | 'failed'>('idle');
+    const input = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        if (shown && focusOnShow) {
+            input.current?.focus();
+        }
+        // Only a change of visibility should move focus, not a later prop change.
+    }, [shown]);
 
     // A clip must not keep playing after the tab that started it is closed.
     useEffect(() => stopPreview, []);
@@ -31,20 +44,28 @@ export function SearchTab({ queued, starredIds, onToggleStar, onError }: Props) 
         if (q.length < MIN_QUERY) {
             setResults([]);
             setSearched(false);
+            setStatus('idle');
 
             return undefined;
         }
 
         const controller = new AbortController();
+        setStatus('loading');
         const timer = setTimeout(() => {
             api.search(q, controller.signal)
                 .then(({ tracks }) => {
+                    if (controller.signal.aborted) {
+                        return;
+                    }
+
                     setResults(tracks);
                     setSearched(true);
+                    setStatus('idle');
                     setActive(0);
                 })
                 .catch((error: unknown) => {
                     if (!controller.signal.aborted) {
+                        setStatus('failed');
                         onError(error instanceof ApiError ? error.message : 'Search failed');
                     }
                 });
@@ -89,17 +110,24 @@ export function SearchTab({ queued, starredIds, onToggleStar, onError }: Props) 
                     role="combobox"
                     aria-expanded={results.length > 0}
                     aria-controls="search-results"
-                    autoFocus
+                    ref={input}
+                    aria-activedescendant={results.length > 0 ? `search-option-${active}` : undefined}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={onKeyDown}
                 />
             </div>
+            {results.length > 0 && status === 'failed' && (
+                <p className="muted" role="status">
+                    Search failed. Showing the previous results.
+                </p>
+            )}
             {results.length > 0 ? (
                 <ul id="search-results" role="listbox" className="tracklist">
                     {results.map((track, i) => (
                         <li
                             key={track.id}
+                            id={`search-option-${i}`}
                             role="option"
                             aria-selected={i === active}
                             title={track.album || undefined}
@@ -124,8 +152,14 @@ export function SearchTab({ queued, starredIds, onToggleStar, onError }: Props) 
                     ))}
                 </ul>
             ) : (
-                <p className="muted empty">
-                    {searched ? 'No tracks found.' : 'Type at least two letters to search Spotify.'}
+                <p className="muted empty" role="status">
+                    {status === 'loading'
+                        ? 'Searching...'
+                        : status === 'failed'
+                          ? 'Search failed. Try again.'
+                          : searched
+                            ? 'No tracks found.'
+                            : 'Type at least two letters to search Spotify.'}
                 </p>
             )}
         </div>

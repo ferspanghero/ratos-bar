@@ -72,7 +72,7 @@ export function PlayerBanner({ status, onResume }: Pick<ListenProps, 'status' | 
             <p className="banner" role="status">
                 Playback moved to another device.{' '}
                 <button type="button" onClick={onResume}>
-                    Resume here
+                    <span>Resume here</span>
                 </button>
             </p>
         );

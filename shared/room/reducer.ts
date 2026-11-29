@@ -14,6 +14,7 @@ import type {
     RoomError,
     RoomEvent,
     RoomState,
+    SystemKind,
     Track,
     UserId,
     Vote,
@@ -42,7 +43,7 @@ export function initialRoomState(): RoomState {
  *
  * @param state current room state (never mutated)
  * @param event the event, whose `userId` is the authenticated actor
- * @param ctx clock and id generator
+ * @param ctx clock, id generator, and random source
  * @returns the next state and effects, or the unchanged state and an `error` when rejected
  */
 export function reduce(state: RoomState, event: RoomEvent, ctx: ReduceContext): ReduceResult {
@@ -133,8 +134,8 @@ class Draft {
         this.effects.push({ type: 'chat', message: full });
     }
 
-    system(text: string): void {
-        this.postChat({ kind: 'system', text });
+    system(text: string, sysKind: SystemKind): void {
+        this.postChat({ kind: 'system', sysKind, text });
     }
 }
 
@@ -252,7 +253,7 @@ function skipIfVotedOff(d: Draft): void {
     const downs = voters.filter((m) => d.s.votes[key(m.userId)] === 'down').length;
 
     if (downs > voters.length / 2) {
-        d.system('Skipped by vote');
+        d.system('Skipped by vote', 'skip');
         endCurrent(d, 'skipped_vote');
         startNext(d);
     }
@@ -273,7 +274,7 @@ function boothJoin(d: Draft, userId: UserId): RoomError | undefined {
 
     d.s.booth.push(userId);
     delete d.s.missedTurns[key(userId)];
-    d.system(`${d.nameOf(userId)} joined the booth`);
+    d.system(`${d.nameOf(userId)} joined the booth`, 'join');
     d.changed();
     startIfSilent(d);
 
@@ -290,7 +291,7 @@ function boothLeave(d: Draft, userId: UserId): undefined {
     const wasPlaying = d.s.nowPlaying?.djId === userId;
 
     removeFromBooth(d, index);
-    d.system(`${d.nameOf(userId)} left the booth`);
+    d.system(`${d.nameOf(userId)} left the booth`, 'leave');
 
     // Stepping down mid-track ends the DJ's track: the next DJ plays at once (or the room goes quiet).
     if (wasPlaying) {
@@ -318,7 +319,7 @@ function skip(d: Draft, userId: UserId, playId: string): RoomError | undefined {
         return err('FORBIDDEN', 'only the current DJ can skip');
     }
 
-    d.system(`${d.nameOf(userId)} skipped the track`);
+    d.system(`${d.nameOf(userId)} skipped the track`, 'skip');
     endCurrent(d, 'skipped_dj');
     startNext(d);
 
@@ -493,7 +494,7 @@ function startNext(d: Draft): void {
 
         if (missed >= MISSED_TURNS_LIMIT) {
             removeFromBooth(d, d.s.booth.indexOf(userId));
-            d.system(`${d.nameOf(userId)} was removed from the booth (offline)`);
+            d.system(`${d.nameOf(userId)} was removed from the booth (offline)`, 'leave');
         } else {
             d.s.missedTurns[key(userId)] = missed;
         }
@@ -507,7 +508,7 @@ function startNext(d: Draft): void {
     delete d.s.missedTurns[key(chosen)];
     d.s.nowPlaying = { playId, track, djId: chosen, startedAt: d.ctx.now };
     d.effects.push({ type: 'scheduleAlarm', at: d.ctx.now + track.durationMs });
-    d.system(`Now playing: ${track.name} by ${track.artists.join(', ')} (DJ: ${d.nameOf(chosen)})`);
+    d.system(`Now playing: ${track.name} by ${track.artists.join(', ')} (DJ: ${d.nameOf(chosen)})`, 'play');
     d.changed();
 }
 

@@ -3,7 +3,7 @@
 import type { EndReason, Track } from '@shared/room/types';
 
 export type Me = { id: number; displayName: string; avatarUrl?: string; testStage?: true };
-export type LeaderboardRow = { userId: number; displayName: string; points: number; plays: number };
+export type LeaderboardRow = { userId: number; displayName: string; avatarUrl?: string; points: number; plays: number };
 
 export type HistoryRow = {
     id: number;
@@ -41,10 +41,16 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
         return undefined as T;
     }
 
-    const body = (await res.json().catch(() => undefined)) as { error?: { code?: string; message?: string } } | undefined;
+    const body = (await res.json().catch(() => undefined)) as
+        | { error?: { code?: string; message?: string } }
+        | undefined;
 
     if (!res.ok) {
-        throw new ApiError(res.status, body?.error?.code ?? 'UNKNOWN', body?.error?.message ?? `request failed (${res.status})`);
+        throw new ApiError(
+            res.status,
+            body?.error?.code ?? 'UNKNOWN',
+            body?.error?.message ?? `request failed (${res.status})`,
+        );
     }
 
     return body as T;
@@ -58,7 +64,8 @@ export const api = {
     queueAdd: (trackId: string) => request<void>('/api/queue', { method: 'POST', body: JSON.stringify({ trackId }) }),
     leaderboard: () => request<{ rows: LeaderboardRow[] }>('/api/leaderboard'),
     starred: () => request<{ tracks: Track[] }>('/api/starred'),
-    star: (trackId: string) => request<{ track: Track }>(`/api/starred/${encodeURIComponent(trackId)}`, { method: 'PUT' }),
+    star: (trackId: string) =>
+        request<{ track: Track }>(`/api/starred/${encodeURIComponent(trackId)}`, { method: 'PUT' }),
     unstar: (trackId: string) => request<void>(`/api/starred/${encodeURIComponent(trackId)}`, { method: 'DELETE' }),
     recent: () => request<{ tracks: Track[] }>('/api/recent'),
     history: () => request<{ rows: HistoryRow[] }>('/api/history'),

@@ -82,6 +82,25 @@ describe('RoomCore avatars', () => {
     });
 });
 
+describe('RoomCore stored state without avatars', () => {
+    test('loadsMembersStoredBeforeAvatarsExistedAndAddsAvatarsOnReconnect', async () => {
+        // Arrange
+        const s = await setup();
+        const first = await openSocket(s, s.ana, 'Ana');
+        await s.core.close(first);
+        const reloaded = newCore(s);
+
+        // Act
+        const ws = new FakeSocket();
+        await reloaded.open(ws, { userId: s.ana, name: 'Ana', avatarUrl: 'https://i.scdn.co/ana' });
+
+        // Assert
+        expect(ws.last('snapshot')?.room.members).toEqual([
+            { userId: s.ana, name: 'Ana', avatarUrl: 'https://i.scdn.co/ana' },
+        ]);
+    });
+});
+
 describe('RoomCore queue bulk actions', () => {
     test('shufflesTheSendersQueueOnRequest', async () => {
         // Arrange

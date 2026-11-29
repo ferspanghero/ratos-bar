@@ -1,16 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import {
-    chatSegments,
-    completeMention,
-    mentionMatches,
-    mentionQuery,
-    systemKind,
-    toneOf,
-    type SystemKind,
-} from '@shared/display';
+import { chatSegments, completeMention, mentionMatches, mentionQuery, toneOf } from '@shared/display';
 import type { ClientMessage } from '@shared/room/protocol';
 import { CHAT_MAX_LENGTH } from '@shared/room/reducer';
-import type { ChatMessage, ChatQuote } from '@shared/room/types';
+import type { ChatMessage, ChatQuote, SystemKind } from '@shared/room/types';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
 
@@ -21,6 +13,9 @@ const SYSTEM_ICON: Record<SystemKind, IconName> = {
     skip: 'skip',
     info: 'chat',
 };
+
+/** How far from the bottom, in pixels, still counts as reading the latest line. */
+const FOLLOW_SLACK_PX = 48;
 
 /** Longest text the compose box accepts; the server still enforces the real limit. */
 const MAX_INPUT = CHAT_MAX_LENGTH + 50;
@@ -60,9 +55,29 @@ export function Chat({ messages, send, avatars, names, myName, active }: Props) 
     const log = useRef<HTMLOListElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
+    // Follow new lines only while the reader is already at the bottom; reading older lines stays put.
+    const following = useRef(true);
+
     useEffect(() => {
-        log.current?.scrollTo({ top: log.current.scrollHeight });
+        // Coming back to the panel (phones hide it) starts at the latest line.
+        if (active) {
+            following.current = true;
+        }
+    }, [active]);
+
+    useEffect(() => {
+        if (following.current) {
+            log.current?.scrollTo({ top: log.current.scrollHeight });
+        }
     }, [messages, active]);
+
+    const onScroll = () => {
+        const el = log.current;
+
+        if (el) {
+            following.current = el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_SLACK_PX;
+        }
+    };
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -71,6 +86,7 @@ export function Chat({ messages, send, avatars, names, myName, active }: Props) 
             send({ type: 'chat', text, ...(replyTo && { quoteId: replyTo.id }) });
             setText('');
             setReplyTo(undefined);
+            following.current = true;
         }
     };
 
@@ -80,12 +96,12 @@ export function Chat({ messages, send, avatars, names, myName, active }: Props) 
                 <Icon name="chat" size={18} />
                 <span>Messages</span>
             </div>
-            <ol className="messages" role="log" aria-label="Chat" ref={log}>
+            <ol className="messages" role="log" aria-label="Chat" ref={log} onScroll={onScroll}>
                 {messages.map((m, i) => {
                     if (m.kind === 'system') {
                         return (
                             <li key={m.id} className="system">
-                                <Icon name={SYSTEM_ICON[systemKind(m.text)]} size={16} />
+                                <Icon name={SYSTEM_ICON[m.sysKind ?? 'info']} size={16} />
                                 <span>{m.text}</span>
                             </li>
                         );
@@ -197,7 +213,9 @@ export function Chat({ messages, send, avatars, names, myName, active }: Props) 
                         }
                     }}
                 />
-                <button type="submit">Send</button>
+                <button type="submit">
+                    <span>Send</span>
+                </button>
             </form>
         </section>
     );

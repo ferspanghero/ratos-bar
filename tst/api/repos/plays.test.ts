@@ -49,6 +49,41 @@ describe('playsRepo', () => {
         ]);
     });
 
+    test('returnsTheAvatarOfDjsWhoHaveOne', async () => {
+        // Arrange
+        const db = createTestDb();
+        const [ana, bia] = (await seedUsers(db, 'Ana', 'Bia')) as [number, number];
+        await db.prepare('UPDATE users SET avatar_url = ? WHERE id = ?').bind('https://i.scdn.co/ana', ana).run();
+        await playsRepo.insert(db, play(ana, 2));
+        await playsRepo.insert(db, play(bia, 1));
+
+        // Act
+        const rows = await playsRepo.leaderboard(db);
+
+        // Assert
+        expect(rows).toEqual([
+            { userId: ana, displayName: 'Ana', avatarUrl: 'https://i.scdn.co/ana', points: 2, plays: 1 },
+            { userId: bia, displayName: 'Bia', points: 1, plays: 1 },
+        ]);
+    });
+
+    test('neverReturnsAStoredAvatarFromAnUnknownHost', async () => {
+        // Arrange
+        const db = createTestDb();
+        const [ana] = (await seedUsers(db, 'Ana')) as [number];
+        await db
+            .prepare('UPDATE users SET avatar_url = ? WHERE id = ?')
+            .bind('http://tracker.example/p.png', ana)
+            .run();
+        await playsRepo.insert(db, play(ana, 1));
+
+        // Act
+        const rows = await playsRepo.leaderboard(db);
+
+        // Assert
+        expect(rows).toEqual([{ userId: ana, displayName: 'Ana', points: 1, plays: 1 }]);
+    });
+
     test('breaksPointTiesByPlaysThenName', async () => {
         // Arrange
         const db = createTestDb();
@@ -75,7 +110,9 @@ describe('playsRepo', () => {
         await playsRepo.insert(db, play(ana, 0, { track: multi }));
 
         // Assert
-        const row = await db.prepare('SELECT artists, track_uri FROM plays').first<{ artists: string; track_uri: string }>();
+        const row = await db
+            .prepare('SELECT artists, track_uri FROM plays')
+            .first<{ artists: string; track_uri: string }>();
         expect(row).toEqual({ artists: 'X, Y', track_uri: multi.uri });
     });
 

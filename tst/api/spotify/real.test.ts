@@ -120,16 +120,29 @@ describe('refresh', () => {
 });
 
 describe('getMe', () => {
+    test('dropsAnAvatarFromAnUnknownHost', async () => {
+        // Arrange
+        const { fetch } = fakeFetch(
+            json({ id: 'sp1', display_name: 'Ana', images: [{ url: 'https://evil.example/a.png' }] }),
+        );
+        const spotify = createRealSpotify({ ...config, fetch });
+
+        // Act, Assert
+        expect(await spotify.getMe('at')).toEqual({ spotifyId: 'sp1', displayName: 'Ana' });
+    });
+
     test('mapsProfileWithAvatar', async () => {
         // Arrange
-        const { fetch, calls } = fakeFetch(json({ id: 'sp1', display_name: 'Ana', images: [{ url: 'https://a' }] }));
+        const { fetch, calls } = fakeFetch(
+            json({ id: 'sp1', display_name: 'Ana', images: [{ url: 'https://i.scdn.co/a' }] }),
+        );
         const spotify = createRealSpotify({ ...config, fetch });
 
         // Act
         const me = await spotify.getMe('at');
 
         // Assert
-        expect(me).toEqual({ spotifyId: 'sp1', displayName: 'Ana', avatarUrl: 'https://a' });
+        expect(me).toEqual({ spotifyId: 'sp1', displayName: 'Ana', avatarUrl: 'https://i.scdn.co/a' });
         expect(calls[0]?.url).toBe('https://api.spotify.com/v1/me');
         expect(new Headers(calls[0]?.init?.headers).get('authorization')).toBe('Bearer at');
     });
@@ -402,7 +415,10 @@ describe('playlists', () => {
 describe('a playlist that no longer exists', () => {
     test.each([
         ['add', (s: ReturnType<typeof createRealSpotify>) => s.addToPlaylist('at', 'gone', 'spotify:track:abc')],
-        ['remove', (s: ReturnType<typeof createRealSpotify>) => s.removeFromPlaylist('at', 'gone', 'spotify:track:abc')],
+        [
+            'remove',
+            (s: ReturnType<typeof createRealSpotify>) => s.removeFromPlaylist('at', 'gone', 'spotify:track:abc'),
+        ],
     ])('%s reports not_found on a 404', async (_name, run) => {
         // Arrange
         const { fetch } = fakeFetch(json({ error: { status: 404 } }, 404));

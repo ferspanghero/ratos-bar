@@ -1,11 +1,13 @@
 /** Repository for `plays`: the finished-play history the leaderboard is computed from. */
 
+import { safeAvatarUrl } from '@api/avatar';
 import type { EndReason, PlayRecord } from '@shared/room/types';
 
 /** One DJ's all-time standing: points are the sum of thumbs up across their plays. */
 export type LeaderboardRow = {
     userId: number;
     displayName: string;
+    avatarUrl?: string;
     points: number;
     plays: number;
 };
@@ -70,13 +72,18 @@ export const playsRepo = {
     async leaderboard(db: D1Database): Promise<LeaderboardRow[]> {
         const { results } = await db
             .prepare(
-                `SELECT u.id AS userId, u.display_name AS displayName, SUM(p.ups) AS points, COUNT(*) AS plays
+                `SELECT u.id AS userId, u.display_name AS displayName, u.avatar_url AS avatarUrl, SUM(p.ups) AS points, COUNT(*) AS plays
                  FROM plays p JOIN users u ON u.id = p.dj_user_id
                  GROUP BY u.id
                  ORDER BY points DESC, plays DESC, displayName ASC`,
             )
-            .all<LeaderboardRow>();
+            .all<Omit<LeaderboardRow, 'avatarUrl'> & { avatarUrl: string | null }>();
 
-        return results;
+        // Rows written before the avatar check existed may hold any URL; never pass those on.
+        return results.map(({ avatarUrl, ...row }) => {
+            const safe = safeAvatarUrl(avatarUrl);
+
+            return { ...row, ...(safe && { avatarUrl: safe }) };
+        });
     },
 };

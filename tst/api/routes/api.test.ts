@@ -200,7 +200,10 @@ describe('POST /api/queue', () => {
         // Arrange
         const env = makeEnv();
         env.ROOM.respond = () =>
-            Response.json({ error: { code: 'CONFLICT', message: 'that track is already in your queue' } }, { status: 409 });
+            Response.json(
+                { error: { code: 'CONFLICT', message: 'that track is already in your queue' } },
+                { status: 409 },
+            );
         const app = buildApp({ now: () => NOW });
         const cookie = await signIn(app, env);
 
@@ -231,7 +234,11 @@ describe('POST /api/queue', () => {
         const cookie = await signIn(app, env);
 
         // Act
-        const res = await app.request('/api/queue', { method: 'POST', headers: { cookie, origin: ORIGIN }, body: '{' }, env);
+        const res = await app.request(
+            '/api/queue',
+            { method: 'POST', headers: { cookie, origin: ORIGIN }, body: '{' },
+            env,
+        );
 
         // Assert
         expect(res.status).toBe(400);
@@ -346,7 +353,11 @@ describe('GET /api/room/ws', () => {
             const env = makeEnv();
             env.ROOM.respond = () => new Response('upgraded', { status: 200 });
             const app = buildApp({ now: () => NOW });
-            const user = await usersRepo.upsertBySpotifyId(env.DB, { spotifyId: 'sp-bad', displayName: 'Bad', avatarUrl }, NOW);
+            const user = await usersRepo.upsertBySpotifyId(
+                env.DB,
+                { spotifyId: 'sp-bad', displayName: 'Bad', avatarUrl },
+                NOW,
+            );
             const cookie = await sessionCookie(env, user.id, NOW + 1000, user.sessionVersion);
 
             // Act
@@ -435,7 +446,13 @@ describe('provider selection', () => {
             "INSERT INTO users (id, spotify_id, display_name, created_at, last_login_at) VALUES (1, 'sp', 'Ana', 0, 0)",
         ).run();
         const { saveGrant } = await import('@api/services/tokens');
-        await saveGrant(env.DB, env.TOKEN_ENC_KEY, 1, { accessToken: 'at', refreshToken: 'rt', expiresInSec: 3600 }, NOW);
+        await saveGrant(
+            env.DB,
+            env.TOKEN_ENC_KEY,
+            1,
+            { accessToken: 'at', refreshToken: 'rt', expiresInSec: 3600 },
+            NOW,
+        );
 
         // Act
         const res = await app.request('/api/search?q=daft', { headers: { cookie } }, env);

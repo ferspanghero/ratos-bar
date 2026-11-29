@@ -30,25 +30,6 @@ export function initialOf(name: string): string {
     return Array.from(name.trim())[0]?.toUpperCase() ?? '?';
 }
 
-export type SystemKind = 'join' | 'leave' | 'play' | 'skip' | 'info';
-
-/** Which icon a system chat line gets, judged from its text. */
-export function systemKind(text: string): SystemKind {
-    if (text.endsWith('joined the booth')) {
-        return 'join';
-    }
-
-    if (text.includes('left the booth') || text.includes('removed from the booth')) {
-        return 'leave';
-    }
-
-    if (text.startsWith('Now playing')) {
-        return 'play';
-    }
-
-    return /skipped/i.test(text) ? 'skip' : 'info';
-}
-
 /** Warm tones that tell people apart: a photo-less avatar's background and a chat author's name color. */
 export const TONES = ['#f5a524', '#e08a1e', '#c98a3b', '#d9b26f', '#b5772a', '#e6c07b'] as const;
 

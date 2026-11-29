@@ -12,7 +12,14 @@ describe('chat', () => {
         const result = room.apply({ type: 'chat', userId: 1, text: '  hi there  ' });
 
         // Assert
-        const message = { id: expect.any(String), at: room.now, kind: 'user', userId: 1, name: 'Ana', text: 'hi there' };
+        const message = {
+            id: expect.any(String),
+            at: room.now,
+            kind: 'user',
+            userId: 1,
+            name: 'Ana',
+            text: 'hi there',
+        };
         expect(result.effects).toEqual([{ type: 'chat', message }]);
         expect(room.state.chat).toEqual([message]);
     });
@@ -79,6 +86,25 @@ describe('chat', () => {
 
         // Assert
         expect(room.state.chat).toEqual([expect.objectContaining({ kind: 'system', text: 'Ana joined the booth' })]);
+    });
+
+    test('tagsSystemLinesWithTheirKind', () => {
+        // Arrange
+        const room = new Harness();
+        room.connect(1, 'Ana');
+        room.add(1, 'a');
+
+        // Act
+        room.join(1);
+        room.leave(1);
+
+        // Assert
+        const kinds = room.state.chat.map((m) => [m.text, m.sysKind]);
+        expect(kinds).toEqual([
+            ['Ana joined the booth', 'join'],
+            ['Now playing: Song a by Artist a (DJ: Ana)', 'play'],
+            ['Ana left the booth', 'leave'],
+        ]);
     });
 
     describe('quote', () => {

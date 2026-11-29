@@ -5,9 +5,10 @@ type Props = { name: string; url?: string | undefined; userId?: number; size?: n
 
 /** Round avatar: the Spotify photo when there is one, otherwise the user's initial on a warm tone. */
 export function Avatar({ name, url, userId = 0, size = 40, className = '' }: Props) {
-    const [broken, setBroken] = useState(false);
+    // Remember which URL failed, so a new URL gets its own try.
+    const [brokenUrl, setBrokenUrl] = useState<string>();
 
-    if (url && !broken) {
+    if (url && url !== brokenUrl) {
         return (
             <img
                 className={`avatar ${className}`}
@@ -16,7 +17,7 @@ export function Avatar({ name, url, userId = 0, size = 40, className = '' }: Pro
                 width={size}
                 height={size}
                 referrerPolicy="no-referrer"
-                onError={() => setBroken(true)}
+                onError={() => setBrokenUrl(url)}
             />
         );
     }

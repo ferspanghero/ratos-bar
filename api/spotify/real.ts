@@ -1,5 +1,6 @@
 /** `SpotifyProvider` backed by the real Spotify Accounts service and Web API. */
 
+import { safeAvatarUrl } from '@api/avatar';
 import { log } from '@api/log';
 import type { Track } from '@shared/room/types';
 import { SpotifyError, type SpotifyProfile, type SpotifyProvider, type TokenGrant } from './provider';
@@ -132,12 +133,12 @@ export function createRealSpotify(config: RealSpotifyConfig): SpotifyProvider {
                 throw new SpotifyError('upstream', 'Spotify profile has no id');
             }
 
-            const avatar = me.images?.[0]?.url;
+            const avatarUrl = safeAvatarUrl(me.images?.[0]?.url);
 
             return {
                 spotifyId: me.id,
                 displayName: typeof me.display_name === 'string' && me.display_name ? me.display_name : me.id,
-                ...(typeof avatar === 'string' && { avatarUrl: avatar }),
+                ...(avatarUrl !== undefined && { avatarUrl }),
             };
         },
 
@@ -162,7 +163,9 @@ export function createRealSpotify(config: RealSpotifyConfig): SpotifyProvider {
         },
 
         async recentlyPlayed(accessToken): Promise<Track[]> {
-            const body = (await okJson(await apiGet(`/me/player/recently-played?limit=${RECENT_LIMIT}`, accessToken))) as {
+            const body = (await okJson(
+                await apiGet(`/me/player/recently-played?limit=${RECENT_LIMIT}`, accessToken),
+            )) as {
                 items?: { track?: ApiTrack | null }[];
             };
             const seen = new Set<string>();
@@ -179,7 +182,9 @@ export function createRealSpotify(config: RealSpotifyConfig): SpotifyProvider {
         },
 
         async createPlaylist(accessToken, name): Promise<string> {
-            const body = (await okJson(await apiSend('POST', '/me/playlists', accessToken, { name, public: false }))) as {
+            const body = (await okJson(
+                await apiSend('POST', '/me/playlists', accessToken, { name, public: false }),
+            )) as {
                 id?: unknown;
             };
 

@@ -35,11 +35,16 @@ export type Vote = 'up' | 'down';
 /** The line a reply quotes, copied when the reply is sent so it outlives the original's history slot. */
 export type ChatQuote = { id: string; name: string; text: string };
 
+/** What a system chat line is about; it picks the line's icon. */
+export type SystemKind = 'join' | 'leave' | 'play' | 'skip' | 'info';
+
 /** A chat line. System lines (booth changes, skips, now playing) carry no author. */
 export type ChatMessage = {
     id: string;
     at: number;
     kind: 'user' | 'system';
+    /** Set on system lines by the reducer; lines stored before it existed have none. */
+    sysKind?: SystemKind;
     userId?: UserId;
     name?: string;
     text: string;

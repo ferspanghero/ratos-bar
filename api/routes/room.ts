@@ -1,5 +1,6 @@
 /** Signed-in routes: profile, SDK token, search, queue add, starred, recent, history, leaderboard, and the room socket. */
 
+import { safeAvatarUrl } from '@api/avatar';
 import { Hono } from 'hono';
 import { apiError, readJson, spotifyFailure } from '@api/http';
 import { log } from '@api/log';
@@ -28,7 +29,8 @@ export function roomRoutes(deps: AppDeps): Hono<AppEnv> {
     routes.use('*', requireUser(deps.now));
 
     routes.get('/me', (c) => {
-        const { id, displayName, avatarUrl } = c.var.user;
+        const { id, displayName } = c.var.user;
+        const avatarUrl = safeAvatarUrl(c.var.user.avatarUrl);
 
         return c.json({
             id,
@@ -96,9 +98,14 @@ export function roomRoutes(deps: AppDeps): Hono<AppEnv> {
         if (res.ok) {
             // The user's "Ratos Bar Queue" playlist is a courtesy copy: it runs after the response
             // where the runtime allows, and nothing it throws may fail the add.
-            const sync = appendToPlaylist(c.env.DB, deps.spotify(c.env), token, c.var.user.id, 'queue', track.uri).catch(
-                (error: unknown) => log.warn('queue playlist sync crashed', { err: (error as Error).message }),
-            );
+            const sync = appendToPlaylist(
+                c.env.DB,
+                deps.spotify(c.env),
+                token,
+                c.var.user.id,
+                'queue',
+                track.uri,
+            ).catch((error: unknown) => log.warn('queue playlist sync crashed', { err: (error as Error).message }));
 
             try {
                 c.executionCtx.waitUntil(sync);
@@ -203,9 +210,9 @@ export function roomRoutes(deps: AppDeps): Hono<AppEnv> {
         headers.set('x-room-user-name', encodeURIComponent(c.var.user.displayName));
 
         // Members' browsers load this image, so only an https URL is passed along.
-        const { avatarUrl } = c.var.user;
+        const avatarUrl = safeAvatarUrl(c.var.user.avatarUrl);
 
-        if (avatarUrl?.startsWith('https://')) {
+        if (avatarUrl) {
             headers.set('x-room-user-avatar', encodeURIComponent(avatarUrl));
         }
 

@@ -8,7 +8,6 @@ import {
     mentionMatches,
     mentionQuery,
     needleAngle,
-    systemKind,
     toneOf,
     TONES,
 } from '@shared/display';
@@ -54,21 +53,6 @@ describe('initialOf', () => {
     ])('initial of %j is %s', (name, expected) => {
         // Act, Assert
         expect(initialOf(name)).toBe(expected);
-    });
-});
-
-describe('systemKind', () => {
-    test.each([
-        ['Ana joined the booth', 'join'],
-        ['Ana left the booth', 'leave'],
-        ['Bia was removed from the booth (offline)', 'leave'],
-        ['Now playing: Song by Artist (DJ: Ana)', 'play'],
-        ['Skipped by vote', 'skip'],
-        ['Ana skipped the track', 'skip'],
-        ['Something else', 'info'],
-    ])('classifies %j as %s', (text, expected) => {
-        // Act, Assert
-        expect(systemKind(text)).toBe(expected);
     });
 });
 

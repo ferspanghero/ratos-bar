@@ -4,6 +4,7 @@
  * glue around runtime-only APIs (`WebSocketPair`, 101 responses), so it is excluded from coverage.
  */
 
+import { socketUserFrom } from './identity';
 import type { Bindings } from '@api/types';
 import { RoomCore, type RoomHost } from './room-core';
 import { handleRoomRequest } from './room-http';
@@ -26,11 +27,8 @@ export class RoomDO implements DurableObject {
             return handleRoomRequest(this.#core, request);
         }
 
-        const userId = Number(request.headers.get('x-room-user-id'));
-        const name = decodeURIComponent(request.headers.get('x-room-user-name') ?? '');
-        const avatarUrl = decodeURIComponent(request.headers.get('x-room-user-avatar') ?? '');
         const { 0: client, 1: server } = new WebSocketPair();
-        await this.#core.open(server, { userId, name, ...(avatarUrl && { avatarUrl }) });
+        await this.#core.open(server, socketUserFrom(request.headers));
 
         return new Response(null, { status: 101, webSocket: client });
     }

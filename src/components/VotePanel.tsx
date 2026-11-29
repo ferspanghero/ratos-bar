@@ -9,8 +9,20 @@ type Props = { snapshot: RoomSnapshot; send: (m: ClientMessage) => void };
 function Dial({ angle }: { angle: number }) {
     return (
         <svg className="dial" viewBox="0 0 200 110" aria-hidden="true" focusable="false">
-            <path className="dial-nope" d="M20 100 A80 80 0 0 1 100 20" fill="none" strokeWidth="6" strokeLinecap="round" />
-            <path className="dial-dope" d="M100 20 A80 80 0 0 1 180 100" fill="none" strokeWidth="6" strokeLinecap="round" />
+            <path
+                className="dial-nope"
+                d="M20 100 A80 80 0 0 1 100 20"
+                fill="none"
+                strokeWidth="6"
+                strokeLinecap="round"
+            />
+            <path
+                className="dial-dope"
+                d="M100 20 A80 80 0 0 1 180 100"
+                fill="none"
+                strokeWidth="6"
+                strokeLinecap="round"
+            />
             <g className="needle" style={{ transform: `rotate(${angle}deg)`, transformOrigin: '100px 100px' }}>
                 <line x1="100" y1="100" x2="100" y2="34" strokeWidth="3" strokeLinecap="round" />
             </g>
@@ -37,7 +49,7 @@ export function VotePanel({ snapshot, send }: Props) {
             <button
                 type="button"
                 className={`vote nope${snapshot.myVote === 'down' ? ' on' : ''}`}
-                aria-label="Thumbs down"
+                aria-label={`Thumbs down, ${snapshot.tally.downs} so far`}
                 aria-pressed={snapshot.myVote === 'down'}
                 disabled={disabled}
                 onClick={() => vote('down')}
@@ -51,7 +63,7 @@ export function VotePanel({ snapshot, send }: Props) {
             <button
                 type="button"
                 className={`vote dope${snapshot.myVote === 'up' ? ' on' : ''}`}
-                aria-label="Thumbs up"
+                aria-label={`Thumbs up, ${snapshot.tally.ups} so far`}
                 aria-pressed={snapshot.myVote === 'up'}
                 disabled={disabled}
                 onClick={() => vote('up')}

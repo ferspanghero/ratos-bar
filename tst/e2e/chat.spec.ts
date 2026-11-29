@@ -135,3 +135,20 @@ test('Tab completes the first match once, and a rat mentioning themselves is not
     await expect(chatLog(ana.page).locator('mark.mention')).toHaveText('@Ana');
     await expect(chatLog(ana.page).locator('li.user.mentioned')).toHaveCount(0);
 });
+
+test('new lines do not pull the reader down while reading older ones', async ({ browser }) => {
+    const ana = await join(browser, 'Ana');
+    const bia = await join(browser, 'Bia');
+
+    for (let i = 0; i < 40; i++) {
+        await say(ana.page, `line ${i}`);
+    }
+
+    const log = chatLog(bia.page);
+    await expect(log.locator('li.user')).toHaveCount(40);
+    await log.evaluate((el) => el.scrollTo({ top: 0 }));
+    await say(ana.page, 'late line');
+    await expect(log.locator('li.user').last()).toContainText('late line');
+
+    expect(await log.evaluate((el) => el.scrollTop)).toBeLessThan(50);
+});

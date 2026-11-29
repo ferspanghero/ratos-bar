@@ -5,7 +5,8 @@ import type { RoomState, UserId } from './types';
 
 /**
  * Projects the room state for one viewer: online members, booth seats with queue lengths, the
- * current play with vote tallies, and only the viewer's own vote and queue.
+ * current play with vote tallies, the viewer's own vote and queue (queues of others are never included), and who gave the
+ * current track a thumbs up (`upVoters`, public to the room).
  */
 export function toSnapshot(state: RoomState, viewerId: UserId): RoomSnapshot {
     const nameOf = (userId: UserId): string => state.members[String(userId)]?.name ?? `User ${userId}`;

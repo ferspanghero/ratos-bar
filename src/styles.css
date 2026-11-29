@@ -24,20 +24,32 @@ body {
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font:
+        15px/1.45 system-ui,
+        -apple-system,
+        'Segoe UI',
+        Roboto,
+        sans-serif;
 }
 
-h1, h2, h3, p {
+h1,
+h2,
+h3,
+p {
     margin: 0;
 }
 
-ul, ol {
+ul,
+ol {
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-button, .button {
+/* A button is a flex container: put its text in a <span>, since Firefox mis-measures a bare
+   text node beside an icon and collapses the label. */
+button,
+.button {
     font: inherit;
     color: var(--text);
     background: var(--panel-2);
@@ -53,7 +65,8 @@ button, .button {
     white-space: nowrap;
 }
 
-button:hover:not(:disabled), .button:hover {
+button:hover:not(:disabled),
+.button:hover {
     border-color: var(--accent);
 }
 
@@ -62,7 +75,8 @@ button:disabled {
     cursor: not-allowed;
 }
 
-button.primary, .button.primary {
+button.primary,
+.button.primary {
     background: var(--accent);
     color: var(--accent-ink);
     border-color: var(--accent);
@@ -104,7 +118,8 @@ input:focus {
     white-space: nowrap;
 }
 
-.loading, .connecting {
+.loading,
+.connecting {
     padding: 2rem;
     text-align: center;
 }
@@ -198,6 +213,7 @@ input:focus {
 }
 
 .me {
+    position: relative;
     justify-self: end;
     display: flex;
     align-items: center;
@@ -255,7 +271,9 @@ input:focus {
     border-left: 1px solid var(--line);
 }
 
-.queuepanel, .ratspanel, .chatpanel {
+.queuepanel,
+.ratspanel,
+.chatpanel {
     flex: 1;
     min-height: 0;
     display: flex;
@@ -263,6 +281,17 @@ input:focus {
 }
 
 /* ---- Tabs ---- */
+
+.tabpanel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.tabpanel[hidden] {
+    display: none;
+}
 
 .tabs {
     flex: none;
@@ -352,7 +381,8 @@ input:focus {
     padding: 6px 0;
 }
 
-.title, .artist {
+.title,
+.artist {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -448,9 +478,7 @@ input:focus {
 
 .nowplaying {
     flex: none;
-    background:
-        linear-gradient(90deg, rgba(245, 165, 36, 0.18), rgba(245, 165, 36, 0) 65%),
-        var(--panel);
+    background: linear-gradient(90deg, rgba(245, 165, 36, 0.18), rgba(245, 165, 36, 0) 65%), var(--panel);
     border-bottom: 1px solid var(--line);
 }
 
@@ -883,13 +911,17 @@ input:focus {
 
 /* ---- Roster and cheese board ---- */
 
-.roster, .cheese, .history {
+.roster,
+.cheese,
+.history {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
 }
 
-.roster li, .cheese-list li, .history-list li {
+.roster li,
+.cheese-list li,
+.history-list li {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -917,7 +949,14 @@ input:focus {
     font-size: 0.7rem;
 }
 
+.offline {
+    color: var(--danger);
+    font-size: 0.85rem;
+}
+
 .pill {
+    /* The containing block for the screen-reader-only text inside. */
+    position: relative;
     padding: 1px 7px;
     border: 1px solid #3a3448;
     border-radius: 4px;
@@ -964,7 +1003,10 @@ input:focus {
         grid-template-areas: none;
     }
 
-    .col-queue, .col-stage, .col-votes, .col-rats {
+    .col-queue,
+    .col-stage,
+    .col-votes,
+    .col-rats {
         grid-area: auto;
         border: 0;
     }
@@ -1010,7 +1052,7 @@ input:focus {
         font-size: 0.75rem;
     }
 
-    .mobilenav button[aria-current='page'] {
+    .mobilenav button[aria-pressed='true'] {
         color: var(--accent);
         box-shadow: inset 0 2px 0 var(--accent);
     }
@@ -1036,8 +1078,14 @@ input:focus {
         height: 72px;
     }
 
-    .me > span {
-        display: none;
+    /* Visually hidden, not display: none, so screen readers still hear who is signed in. */
+    .me > .me-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
     }
 }
 
