@@ -105,3 +105,33 @@ test('a reply carries the quoted line, and the quote can be cancelled', async ({
         await expect(chatLog(page).locator('blockquote.quote')).toHaveText('Ana this one slaps');
     }
 });
+
+test('typing @ offers rats to mention, and the named rat sees the line highlighted', async ({ browser }) => {
+    const ana = await join(browser, 'Ana');
+    const bia = await join(browser, 'Bia');
+
+    await ana.page.getByLabel('Message').fill('hey @bi');
+    await ana.page.getByRole('button', { name: '@Bia' }).click();
+    await expect(ana.page.getByLabel('Message')).toHaveValue('hey @Bia ');
+    await ana.page.getByLabel('Message').press('Enter');
+
+    await expect(chatLog(bia.page).locator('li.user.mentioned mark.mention')).toHaveText('@Bia');
+    await expect(chatLog(ana.page).locator('mark.mention')).toHaveText('@Bia');
+    await expect(chatLog(ana.page).locator('li.user.mentioned')).toHaveCount(0);
+});
+
+test('Tab completes the first match once, and a rat mentioning themselves is not highlighted', async ({ browser }) => {
+    const ana = await join(browser, 'Ana');
+    await join(browser, 'Bia');
+    const box = ana.page.getByLabel('Message');
+
+    await box.fill('@bi');
+    await box.press('Tab');
+    await expect(box).toHaveValue('@Bia ');
+    await expect(ana.page.getByLabel('Mention a rat')).toHaveCount(0);
+
+    await box.fill('note to @Ana');
+    await box.press('Enter');
+    await expect(chatLog(ana.page).locator('mark.mention')).toHaveText('@Ana');
+    await expect(chatLog(ana.page).locator('li.user.mentioned')).toHaveCount(0);
+});

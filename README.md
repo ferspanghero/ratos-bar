@@ -37,7 +37,7 @@ browser (SPA + Spotify player) ⇄ WebSocket ⇄ room Durable Object → D1 (use
   30-second snippet of the real track through your own Spotify player, only for you. The room pauses on
   your device meanwhile and comes back when the snippet ends or you press Sync.
 - Chat with recent history and system lines for booth changes, skips, and each new track; links are
-  clickable, a reply can quote an earlier line, and each author has a name color and avatar.
+  clickable, a reply can quote an earlier line, `@name` mentions (with a name picker) highlight the line for the rat named, and each author has a name color and avatar.
 - A play history tab listing what was played, who DJed, and the thumbs counts.
 - Avatars for everyone, a badge on each rat that gave the current track a thumbs up, and a vote dial
   whose needle leans with the room.

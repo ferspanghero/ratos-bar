@@ -680,6 +680,33 @@ input:focus {
     color: var(--text);
 }
 
+.mention {
+    padding: 0 3px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: inherit;
+}
+
+.messages li.mentioned {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.mention-list {
+    margin: 0;
+    padding: 4px 8px;
+    list-style: none;
+    border-top: 1px solid var(--line-soft);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.mention-list button {
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
 .messages li.user .reply {
     position: absolute;
     top: 6px;

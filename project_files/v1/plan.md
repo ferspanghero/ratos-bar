@@ -109,7 +109,7 @@ The room behaves like a radio: nobody pauses it for everyone, and volume and mut
 | Vote skip | Skip when `downs > eligibleVoters / 2`, where `eligibleVoters` is the number of connected members minus the current DJ and `downs` counts their thumbs down. A tie does not skip. A DJ alone cannot be voted off. The rule is checked on every vote and whenever a member disconnects. |
 | Points | When a track ends or is skipped, its DJ earns one point per thumbs up. Thumbs down never subtracts. |
 | Queue | Add, remove, move to any position, empty, or shuffle. At most 50 tracks per member; the same track URI cannot appear twice in one member's queue. Emptying or shuffling touches only the caller's queue, never the track already playing, and does nothing to a queue too short to change. Queues survive leaving the booth and disconnecting. |
-| Chat | Trimmed text of 1 to 500 characters. The room keeps the last 200 messages, including system lines ("Caio joined the booth", "Skipped by vote", "Now playing ..."). |
+| Chat | Trimmed text of 1 to 500 characters. The room keeps the last 200 messages, including system lines ("Caio joined the booth", "Skipped by vote", "Now playing ..."). A line may mention rats as `@name` (exact roster name); mentions are found and highlighted by the browser from the text, with no server field. |
 
 ### HTTP API
 

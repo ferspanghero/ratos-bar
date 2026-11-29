@@ -77,6 +77,11 @@ export function Room({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
         return urls;
     }, [snapshot]);
 
+    const names = useMemo(
+        () => [...new Set([...(snapshot?.booth ?? []), ...(snapshot?.members ?? [])].map((p) => p.name))],
+        [snapshot],
+    );
+
     const logout = async () => {
         // Signing out locally is right even if the server call failed: the cookie expires anyway.
         await api.logout().catch((error: unknown) => console.warn('[ratos] logout request failed', error));
@@ -127,7 +132,14 @@ export function Room({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
                                 }}
                             />
                             <DjRow snapshot={snapshot} />
-                            <Chat messages={room.chat} send={room.send} avatars={avatars} active={panel === 'room'} />
+                            <Chat
+                                messages={room.chat}
+                                send={room.send}
+                                avatars={avatars}
+                                names={names}
+                                myName={me.displayName}
+                                active={panel === 'room'}
+                            />
                         </div>
                         <div className="col col-votes">
                             <VotePanel snapshot={snapshot} send={room.send} />
